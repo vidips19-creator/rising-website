@@ -1,0 +1,146 @@
+// Runs after `vite build`. Boots the built app locally (via `vite preview`,
+// proxied to a real Django API), visits every static + dynamic route with a
+// headless browser, and overwrites each route's HTML with the fully
+// rendered DOM. This is what lets non-JS crawlers (search engines that don't
+// render JS, and most AI/LLM crawlers) see real page content instead of an
+// empty `<div id="app">` shell.
+//
+// Also emits dist/sitemap.xml, dist/robots.txt, and dist/llms.txt from the
+// same live content.
+import { preview } from 'vite'
+import { chromium } from 'playwright'
+import { mkdir, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const root = path.resolve(__dirname, '..')
+const distDir = path.join(root, 'dist')
+
+const SITE_URL = 'https://risingcompute.in'
+const API_BASE = process.env.PRERENDER_API_BASE || 'http://127.0.0.1:8000'
+const PORT = 4173
+
+const STATIC_ROUTES = ['/', '/about', '/products', '/technology', '/careers', '/blog', '/contact']
+
+async function fetchJson(url) {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`)
+  return res.json()
+}
+
+async function renderRoutes(baseUrl, routes) {
+  const browser = await chromium.launch()
+  const page = await browser.newPage()
+  try {
+    for (const route of routes) {
+      await page.goto(baseUrl + route, { waitUntil: 'networkidle', timeout: 30000 })
+      await page.waitForTimeout(300) // let Vue's post-fetch DOM patch + useSeo settle
+      const html = '<!doctype html>\n' + (await page.content())
+      const outPath = route === '/'
+        ? path.join(distDir, 'index.html')
+        : path.join(distDir, route.replace(/^\//, ''), 'index.html')
+      await mkdir(path.dirname(outPath), { recursive: true })
+      await writeFile(outPath, html)
+      console.log(`[prerender] ${route} -> ${path.relative(distDir, outPath)}`)
+    }
+  } finally {
+    await browser.close()
+  }
+}
+
+function buildRobots() {
+  const aiBots = [
+    'GPTBot', 'ChatGPT-User', 'OAI-SearchBot',
+    'ClaudeBot', 'Claude-Web', 'anthropic-ai',
+    'PerplexityBot', 'Perplexity-User',
+    'Google-Extended', 'CCBot', 'Bytespider',
+    'Applebot-Extended', 'Amazonbot', 'meta-externalagent', 'Diffbot',
+  ]
+  const lines = ['User-agent: *', 'Allow: /', '']
+  lines.push('# AI / LLM crawlers — explicitly allowed so agents can read and cite this site')
+  for (const bot of aiBots) {
+    lines.push(`User-agent: ${bot}`, 'Allow: /', '')
+  }
+  lines.push(`Sitemap: ${SITE_URL}/sitemap.xml`)
+  return lines.join('\n') + '\n'
+}
+
+function buildSitemap(products, posts) {
+  const entries = [
+    ...STATIC_ROUTES.map((p) => ({ loc: `${SITE_URL}${p}`, priority: p === '/' ? '1.0' : '0.7' })),
+    ...products.map((p) => ({ loc: `${SITE_URL}/products/${p.slug}`, priority: '0.8' })),
+    ...posts.map((p) => ({ loc: `${SITE_URL}/blog/${p.slug}`, priority: '0.6', lastmod: p.published_at })),
+  ]
+  const body = entries.map((e) => `  <url>
+    <loc>${e.loc}</loc>${e.lastmod ? `\n    <lastmod>${String(e.lastmod).slice(0, 10)}</lastmod>` : ''}
+    <priority>${e.priority}</priority>
+  </url>`).join('\n')
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`
+}
+
+function buildLlmsTxt(products, posts) {
+  const productLines = products.map((p) => `- [${p.name}](${SITE_URL}/products/${p.slug}): ${p.tagline}`).join('\n')
+  const postLines = posts.map((p) => `- [${p.title}](${SITE_URL}/blog/${p.slug}): ${p.excerpt}`).join('\n')
+  return `# RisingCompute
+
+> Parallel hardware architectures and IP cores for AI, space, and robotics. Designed in India, flown in orbit.
+
+RisingCompute designs semiconductor IP cores — not chips — that customers license and integrate into their own FPGA/ASIC designs. The founding team built flight computation systems in the SSPACE lab at IIST before productising the same IP for the open market.
+
+## Products
+${productLines || '(none published yet)'}
+
+## Company
+- [About](${SITE_URL}/about) — founding team and mission
+- [Technology](${SITE_URL}/technology) — architecture principles
+- [Careers](${SITE_URL}/careers) — open roles
+- [Contact](${SITE_URL}/contact) — start an evaluation, contact@risingcompute.in
+
+## Insights (blog)
+${postLines || '(none published yet)'}
+`
+}
+
+async function main() {
+  console.log('[prerender] fetching live content from', API_BASE)
+  let products = []
+  let posts = []
+  try {
+    ;[products, posts] = await Promise.all([
+      fetchJson(`${API_BASE}/api/products/`),
+      fetchJson(`${API_BASE}/api/posts/`),
+    ])
+  } catch (err) {
+    console.warn('[prerender] WARNING: could not reach the API — dynamic product/blog pages and sitemap entries will be skipped.')
+    console.warn('[prerender]', err.message)
+  }
+
+  const routes = [
+    ...STATIC_ROUTES,
+    ...products.map((p) => `/products/${p.slug}`),
+    ...posts.map((p) => `/blog/${p.slug}`),
+  ]
+
+  console.log(`[prerender] starting preview server on :${PORT}`)
+  const server = await preview({ root, preview: { port: PORT, host: '127.0.0.1', strictPort: true } })
+  const baseUrl = `http://127.0.0.1:${PORT}`
+  server.printUrls()
+
+  try {
+    await renderRoutes(baseUrl, routes)
+  } finally {
+    await server.close()
+  }
+
+  await writeFile(path.join(distDir, 'robots.txt'), buildRobots())
+  await writeFile(path.join(distDir, 'sitemap.xml'), buildSitemap(products, posts))
+  await writeFile(path.join(distDir, 'llms.txt'), buildLlmsTxt(products, posts))
+  console.log('[prerender] wrote robots.txt, sitemap.xml, llms.txt')
+  console.log('[prerender] done —', routes.length, 'pages prerendered')
+}
+
+main().catch((err) => {
+  console.error('[prerender] failed:', err)
+  process.exitCode = 1
+})

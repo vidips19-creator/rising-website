@@ -106,11 +106,80 @@ Open `http://127.0.0.1:5173/` — you should see the RisingCompute homepage with
 | POST | `/api/newsletter/` | Newsletter signup |
 | POST | `/api/apply/` | Job application (multipart, supports CV upload) |
 
-Submission endpoints are rate-limited to 30/hour per anonymous IP.
+Content `GET`s are not rate-limited. The three submission endpoints are, per
+anonymous IP: contact and newsletter 20/hour, apply 10/hour (tunable via
+`THROTTLE_*` env vars).
+
+`GET /api/health/` also reports database state, so a deployment whose app boots
+but can't reach its database is visible without reading logs:
+
+```json
+{"status": "ok", "service": "risingcompute-api", "database": "ok"}
+```
+
+It answers `503` with `"database": "unreachable"` (bad `DATABASE_URL`, TLS
+refused, connection limit) or `"migrations-pending"` (connected, but
+`manage.py migrate` was never run against that database).
 
 ---
 
-## Deployment
+## Deployment — Vercel
+
+Two Vercel projects off the same repo, distinguished by **Root Directory**:
+
+| Project | Root Directory | Domain |
+| --- | --- | --- |
+| `rising-web-backend` | `backend` | `backend.risingcompute.in` |
+| `rising-web-frontend` | `frontend` | `risingcompute.in` |
+
+Each root has its own `vercel.json`, so both are reproducible from the repo.
+
+**Backend project — required environment variables:**
+
+| Variable | Value |
+| --- | --- |
+| `DJANGO_SECRET_KEY` | a real 50-char random string |
+| `DJANGO_DEBUG` | `False` |
+| `DATABASE_URL` | a **managed** Postgres URL (Neon, Supabase, RDS…) |
+
+`DJANGO_ALLOWED_HOSTS` and the CORS/CSRF origin lists have working defaults;
+`.vercel.app` hosts and `rising-web-frontend*.vercel.app` origins are always
+allowed, so preview deployments work without extra config.
+
+> **The database must be reachable from Vercel.** A `127.0.0.1` / localhost
+> `DATABASE_URL` cannot work from a serverless function — that is what makes
+> every content endpoint 500 while `/api/health/` still answers.
+
+Migrations don't run on Vercel. Apply them from your machine, pointed at the
+same database, before or just after the first deploy:
+
+```bash
+cd backend
+DATABASE_URL='<the same managed Postgres URL>' python manage.py migrate
+DATABASE_URL='<...>' python manage.py createsuperuser
+```
+
+Then confirm the deployment is actually healthy:
+
+```bash
+curl -s https://backend.risingcompute.in/api/health/
+```
+
+**Frontend project:** set `VITE_API_BASE_URL=https://backend.risingcompute.in`
+(and `PRERENDER_API_BASE` to the same). `frontend/vercel.json` handles the SPA
+history-mode fallback and asset caching.
+
+Notes on the serverless runtime:
+
+- Uploaded CVs go to `/tmp`, which is **ephemeral** — a file saved by one
+  invocation is gone on the next. Wire `DEFAULT_FILE_STORAGE` to a blob store
+  (Vercel Blob, S3) before relying on `/api/apply/` attachments.
+- Write throttles use per-instance memory, so they are approximate across
+  instances. Point `CACHES` at Redis/Memcached if you need them exact.
+
+---
+
+## Deployment — gunicorn + nginx (alternative)
 
 **Backend (Django):**
 
@@ -128,7 +197,8 @@ Submission endpoints are rate-limited to 30/hour per anonymous IP.
 
 1. Set `VITE_API_BASE_URL=https://backend.risingcompute.in` and `PRERENDER_API_BASE=https://backend.risingcompute.in` in Vercel.
 2. `npm run build` → runs `vite build`, then prerenders every route (home, products, product details, blog, blog posts, etc.) into real static HTML via `scripts/prerender.mjs`, and emits `dist/sitemap.xml`, `dist/robots.txt`, `dist/llms.txt`.
-   - **This step needs the backend API reachable during the build** — it fetches live products/posts to know which routes to prerender. By default it hits `http://127.0.0.1:8000` (override with `PRERENDER_API_BASE=...`), so build on the same box as gunicorn, after the backend is already up.
+   - Prerendering is best-effort: if the API is unreachable or the build host has no working Chromium, the build logs a warning, ships the plain SPA, and still writes the three SEO files. It never fails the deploy. Set `PRERENDER=0` to skip it deliberately.
+   - For the full crawler-visible HTML, the backend API must be reachable during the build — it fetches live products/posts to know which routes to prerender. By default it hits `http://127.0.0.1:8000` (override with `PRERENDER_API_BASE=...`).
    - Prerendering exists so search engines and AI/LLM crawlers (most of which don't execute JavaScript) see real page content instead of an empty SPA shell. See `frontend/src/composables/useSeo.js` for the per-page meta/JSON-LD logic captured by the prerender step.
    - If you ever need the old JS-only build (no backend required), use `npm run build:spa-only`.
 3. Serve the `dist/` folder from any static host (nginx, Vercel, Cloudflare Pages, Netlify, S3+CloudFront). Make sure unknown paths fall back to `index.html` (SPA history mode).

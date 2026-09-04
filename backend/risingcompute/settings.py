@@ -2,10 +2,12 @@
 Django settings for the RisingCompute marketing site.
 
 All sensitive / environment-specific values come from a `.env` file
-(see `.env.example`) and are loaded via python-decouple.
+(see `.env.example`) and are loaded via python-decouple. On Vercel the same
+names are read from the project's Environment Variables.
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import dj_database_url
@@ -13,16 +15,26 @@ from decouple import Csv, config
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# True when running inside a Vercel serverless function (Vercel sets VERCEL=1).
+# Several settings below have to differ there: the filesystem is read-only
+# apart from /tmp, and every request may land on a fresh, short-lived instance.
+IS_SERVERLESS = os.environ.get("VERCEL") == "1"
+
 # --------------------------------------------------------------------------- #
 # Core
 # --------------------------------------------------------------------------- #
 SECRET_KEY = config("DJANGO_SECRET_KEY", default="dev-insecure-key-change-me")
 DEBUG = config("DJANGO_DEBUG", default=False, cast=bool)
+
 ALLOWED_HOSTS = config(
     "DJANGO_ALLOWED_HOSTS",
     default="backend.risingcompute.in,localhost,127.0.0.1",
     cast=Csv(),
 )
+# Every Vercel deployment is also reachable on <project>.vercel.app and on a
+# per-commit preview host. Without these, Django answers 400 DisallowedHost on
+# the .vercel.app domains even when the custom domain works.
+ALLOWED_HOSTS += [".vercel.app"]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -73,13 +85,19 @@ WSGI_APPLICATION = "risingcompute.wsgi.application"
 # --------------------------------------------------------------------------- #
 # Database (PostgreSQL via DATABASE_URL — see DATABASE_SETUP.md)
 # --------------------------------------------------------------------------- #
+# On serverless, connections must NOT be reused across invocations: each idle
+# instance would pin a Postgres connection and quickly exhaust the server's
+# connection limit. Persistent connections stay on for long-running gunicorn
+# deploys, where they are a real win.
 DATABASES = {
     "default": dj_database_url.config(
         default=config(
             "DATABASE_URL",
             default="postgres://risingcompute:risingcompute@127.0.0.1:5432/risingcompute",
         ),
-        conn_max_age=600,
+        conn_max_age=0 if IS_SERVERLESS else 600,
+        # Managed Postgres (Neon, Supabase, RDS...) requires TLS.
+        ssl_require=config("DATABASE_SSL_REQUIRE", default=IS_SERVERLESS, cast=bool),
     ),
 }
 
@@ -99,8 +117,27 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
-STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+# The deployment bundle is read-only on Vercel, so collectstatic has to write
+# somewhere writable; wsgi.py fills this on cold start.
+STATIC_ROOT = Path("/tmp/staticfiles") if IS_SERVERLESS else BASE_DIR / "staticfiles"
+
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"
+    },
+}
+# A missing manifest entry should degrade to an unhashed URL rather than raise
+# a 500 on every admin page. (The Vercel build runs collectstatic; this is the
+# seatbelt for when it does not.)
+WHITENOISE_MANIFEST_STRICT = False
+
+# Uploaded files (job-application CVs). The serverless filesystem is read-only
+# apart from /tmp, so writes must go there or the request 500s.
+# NOTE: /tmp is ephemeral -- see README for wiring a real blob store if CVs
+# need to be retained.
+MEDIA_URL = "media/"
+MEDIA_ROOT = Path("/tmp/media") if IS_SERVERLESS else BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -116,33 +153,59 @@ REST_FRAMEWORK = {
         "rest_framework.parsers.MultiPartParser",
         "rest_framework.parsers.FormParser",
     ],
-    "DEFAULT_THROTTLE_CLASSES": [
-        "rest_framework.throttling.AnonRateThrottle",
+    # This is a public, read-mostly marketing API: no login, no session, and so
+    # no CSRF token to exchange. Leaving SessionAuthentication on would make
+    # DRF enforce CSRF on POSTs from any browser that happens to be carrying a
+    # Django admin session cookie.
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.AllowAny",
     ],
+    # Throttle the write endpoints only. A global anon throttle also counted
+    # every content GET -- one page view costs 3 requests, so a shared office
+    # IP hit 429 after a handful of visits.
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "30/hour",
-        "user": "120/hour",
+        "contact": config("THROTTLE_CONTACT", default="20/hour"),
+        "newsletter": config("THROTTLE_NEWSLETTER", default="20/hour"),
+        "apply": config("THROTTLE_APPLY", default="10/hour"),
     },
 }
 
 # --------------------------------------------------------------------------- #
-# CORS — Vue dev server on :5173, production domain
+# CORS -- Vue dev server on :5173, production domain, Vercel preview deploys
 # --------------------------------------------------------------------------- #
 CORS_ALLOWED_ORIGINS = config(
     "CORS_ALLOWED_ORIGINS",
-    default="https://risingcompute.in,https://www.risingcompute.in,https://rising-web-frontend.vercel.app,http://localhost:5173,http://127.0.0.1:5173",
+    default=(
+        "https://risingcompute.in,https://www.risingcompute.in,"
+        "https://rising-web-frontend.vercel.app,"
+        "http://localhost:5173,http://127.0.0.1:5173"
+    ),
     cast=Csv(),
 )
-CORS_ALLOW_CREDENTIALS = True
+# Vercel gives every branch/commit its own preview host
+# (rising-web-frontend-git-<branch>-<scope>.vercel.app), which cannot be
+# enumerated ahead of time.
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^https://rising-web-frontend[a-z0-9-]*\.vercel\.app$",
+]
+# The SPA sends no cookies or auth headers -- keep credentials off so a stray
+# origin can never read an authenticated response.
+CORS_ALLOW_CREDENTIALS = False
 
 # CSRF_TRUSTED_ORIGINS is required (Django 4+) for any admin/API POST made
-# over HTTPS through a reverse proxy — without it, the CSRF check rejects
+# over HTTPS through a reverse proxy -- without it, the CSRF check rejects
 # the request before it reaches the view.
 CSRF_TRUSTED_ORIGINS = config(
     "CSRF_TRUSTED_ORIGINS",
-    default="https://risingcompute.in,https://www.risingcompute.in,https://rising-web-frontend.vercel.app",
+    default=(
+        "https://risingcompute.in,https://www.risingcompute.in,"
+        "https://rising-web-frontend.vercel.app"
+    ),
     cast=Csv(),
 )
+# Needed to log into Django admin on the *.vercel.app host.
+CSRF_TRUSTED_ORIGINS += ["https://*.vercel.app"]
 
 # --------------------------------------------------------------------------- #
 # Email (form submission notifications)
@@ -157,11 +220,39 @@ EMAIL_BACKEND = config(
 )
 
 # --------------------------------------------------------------------------- #
+# Logging -- send tracebacks to stdout so they land in `vercel logs` instead
+# of vanishing behind an opaque 500 page.
+# --------------------------------------------------------------------------- #
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "simple": {"format": "[{levelname}] {name}: {message}", "style": "{"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "simple"},
+    },
+    "root": {"handlers": ["console"], "level": "INFO"},
+    "loggers": {
+        "django.request": {
+            "handlers": ["console"],
+            "level": "ERROR",
+            "propagate": False,
+        },
+    },
+}
+
+# --------------------------------------------------------------------------- #
 # Security hardening for production
 # --------------------------------------------------------------------------- #
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SECURE_SSL_REDIRECT = True
+    # Vercel already terminates TLS and redirects http->https at the edge, so
+    # Django's own redirect is redundant there and risks a loop if the
+    # forwarded-proto header is ever missing.
+    SECURE_SSL_REDIRECT = config(
+        "SECURE_SSL_REDIRECT", default=not IS_SERVERLESS, cast=bool
+    )
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30  # 30 days; raise to 1 year once stable

@@ -1,10 +1,14 @@
 """API endpoints for the RisingCompute marketing site."""
 from __future__ import annotations
 
+import logging
+
 from django.conf import settings
 from django.core.mail import send_mail
+from django.db import DatabaseError, connection
 from rest_framework import generics, status
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .models import BlogPost, Founder, JobOpening, Product
@@ -18,6 +22,8 @@ from .serializers import (
     NewsletterSignupSerializer,
     ProductSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _client_ip(request) -> str | None:
@@ -68,6 +74,9 @@ class JobOpeningListView(generics.ListAPIView):
 class ContactSubmissionView(APIView):
     """Accepts a contact / evaluation request from the website."""
 
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "contact"
+
     def post(self, request):
         serializer = ContactSubmissionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -103,6 +112,9 @@ class ContactSubmissionView(APIView):
 
 
 class NewsletterSignupView(APIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "newsletter"
+
     def post(self, request):
         serializer = NewsletterSignupSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -114,6 +126,9 @@ class NewsletterSignupView(APIView):
 
 
 class JobApplicationView(APIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "apply"
+
     def post(self, request):
         serializer = JobApplicationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -128,7 +143,40 @@ class JobApplicationView(APIView):
 # Health check
 # --------------------------------------------------------------------------- #
 class HealthView(APIView):
-    """Simple uptime check used by deploy / monitoring."""
+    """
+    Uptime check used by deploy / monitoring.
+
+    Deliberately touches the database: the app process can boot fine while
+    every content endpoint 500s because DATABASE_URL is wrong or migrations
+    were never applied against the deployed database. Reporting "ok" in that
+    state hides the only failure this service actually has.
+
+    The response says *which* of the two it is without echoing connection
+    details back to the public; the full traceback goes to the logs.
+    """
 
     def get(self, request):
-        return Response({"status": "ok", "service": "risingcompute-api"})
+        payload = {"status": "ok", "service": "risingcompute-api", "database": "ok"}
+
+        # Connect first, then query. Separating the two steps distinguishes
+        # "wrong DATABASE_URL" from "migrations never ran" without depending on
+        # which exception a given backend raises for a missing table (Postgres
+        # raises ProgrammingError, SQLite raises OperationalError).
+        try:
+            connection.ensure_connection()
+        except Exception:
+            # Wrong host/credentials, TLS refused, or connection limit hit.
+            logger.exception("Health check: database unreachable")
+            payload |= {"status": "degraded", "database": "unreachable"}
+            return Response(payload, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+        try:
+            Product.objects.exists()
+        except DatabaseError:
+            # Reachable, but the schema isn't there -> `manage.py migrate` was
+            # never run against this database.
+            logger.exception("Health check: database schema unavailable")
+            payload |= {"status": "degraded", "database": "migrations-pending"}
+            return Response(payload, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+        return Response(payload)

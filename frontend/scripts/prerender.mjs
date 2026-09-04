@@ -20,11 +20,14 @@ const distDir = path.join(root, 'dist')
 const SITE_URL = 'https://risingcompute.in'
 const API_BASE = process.env.PRERENDER_API_BASE || 'https://backend.risingcompute.in'
 const PORT = 4173
+// Set PRERENDER=0 to build the SPA without DOM snapshots.
+const SKIP_PRERENDER = process.env.PRERENDER === '0'
 
 const STATIC_ROUTES = ['/', '/about', '/products', '/technology', '/careers', '/blog', '/contact']
 
 async function fetchJson(url) {
-  const res = await fetch(url)
+  // Bounded so an unreachable or slow backend can't hang the whole build.
+  const res = await fetch(url, { signal: AbortSignal.timeout(20000) })
   if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`)
   return res.json()
 }
@@ -32,6 +35,7 @@ async function fetchJson(url) {
 async function renderRoutes(baseUrl, routes) {
   const browser = await chromium.launch()
   const page = await browser.newPage()
+  page.on('pageerror', (err) => console.warn('[prerender] page error:', err.message))
   try {
     for (const route of routes) {
       await page.goto(baseUrl + route, { waitUntil: 'networkidle', timeout: 30000 })
@@ -122,25 +126,38 @@ async function main() {
     ...posts.map((p) => `/blog/${p.slug}`),
   ]
 
-  console.log(`[prerender] starting preview server on :${PORT}`)
-  const server = await preview({ root, preview: { port: PORT, host: '127.0.0.1', strictPort: true } })
-  const baseUrl = `http://127.0.0.1:${PORT}`
-  server.printUrls()
-
-  try {
-    await renderRoutes(baseUrl, routes)
-  } finally {
-    await server.close()
+  // Prerendering is a progressive enhancement: it needs a working Chromium,
+  // which isn't guaranteed on every build host (Vercel's build image has no
+  // Playwright browser cache and lacks some of Chromium's shared libraries).
+  // If it can't run, ship the plain SPA rather than failing the deploy — the
+  // site works either way, only crawler-visible HTML is lost.
+  if (SKIP_PRERENDER) {
+    console.log('[prerender] PRERENDER=0 — skipping DOM snapshots')
+  } else {
+    let server
+    try {
+      console.log(`[prerender] starting preview server on :${PORT}`)
+      server = await preview({ root, preview: { port: PORT, host: '127.0.0.1', strictPort: true } })
+      server.printUrls()
+      await renderRoutes(`http://127.0.0.1:${PORT}`, routes)
+      console.log('[prerender]', routes.length, 'pages prerendered')
+    } catch (err) {
+      console.warn('[prerender] WARNING: prerendering failed — shipping the SPA shell instead.')
+      console.warn('[prerender]', err.message)
+    } finally {
+      await server?.close()
+    }
   }
 
+  // These are written regardless: they're built from the API response, not
+  // from the browser, and they're the part crawlers rely on most.
   await writeFile(path.join(distDir, 'robots.txt'), buildRobots())
   await writeFile(path.join(distDir, 'sitemap.xml'), buildSitemap(products, posts))
   await writeFile(path.join(distDir, 'llms.txt'), buildLlmsTxt(products, posts))
   console.log('[prerender] wrote robots.txt, sitemap.xml, llms.txt')
-  console.log('[prerender] done —', routes.length, 'pages prerendered')
 }
 
 main().catch((err) => {
+  // Never fail the production build over SEO tooling.
   console.error('[prerender] failed:', err)
-  process.exitCode = 1
 })

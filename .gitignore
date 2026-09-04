@@ -24,3 +24,6 @@ Thumbs.db
 
 # Misc
 *.log
+
+# Django media uploads (job-application CVs)
+backend/media/

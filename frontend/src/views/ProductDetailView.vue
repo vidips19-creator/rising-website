@@ -38,15 +38,30 @@ useSeo(() => {
     description: p.tagline || p.summary,
     canonical: `/products/${p.slug}`,
     ogType: 'product',
-    jsonLd: {
-      '@context': 'https://schema.org',
-      '@type': 'Product',
-      name: p.name,
-      description: p.summary,
-      category: p.category_label,
-      url: `${SITE_URL}/products/${p.slug}`,
-      brand: { '@type': 'Organization', name: 'RisingCompute' },
-    },
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Product',
+        name: p.name,
+        description: p.summary,
+        category: p.category_label,
+        url: `${SITE_URL}/products/${p.slug}`,
+        image: `${SITE_URL}/og-image.png`,
+        brand: { '@type': 'Organization', name: 'RisingCompute' },
+        manufacturer: { '@id': `${SITE_URL}/#organization` },
+      },
+      // Lets Google render a Home > Products > <core> trail in results
+      // instead of a bare URL.
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+          { '@type': 'ListItem', position: 2, name: 'Products', item: `${SITE_URL}/products` },
+          { '@type': 'ListItem', position: 3, name: p.name, item: `${SITE_URL}/products/${p.slug}` },
+        ],
+      },
+    ],
   }
 })
 

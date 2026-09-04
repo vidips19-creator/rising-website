@@ -22,8 +22,8 @@ async function load() {
 onMounted(load)
 
 useSeo(() => ({
-  title: 'About — RisingCompute',
-  description: 'RisingCompute designs parallel hardware architectures and IP cores for AI, space, and robotics. The founders met in the SSPACE lab at IIST.',
+  title: 'About RisingCompute — satellite compute engineers, Surat & IIST',
+  description: 'RisingCompute designs space-grade compute IP cores for AI, satellites, and robotics. The founding team built flight computation systems in the SSPACE lab at IIST before licensing the same IP on the open market.',
   canonical: '/about',
 }))
 

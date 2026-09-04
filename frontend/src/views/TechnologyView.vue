@@ -4,8 +4,8 @@ import SectionHero from '@/components/SectionHero.vue'
 import { useSeo } from '@/composables/useSeo'
 
 useSeo(() => ({
-  title: 'Technology — RisingCompute',
-  description: 'Parallel-by-design datapaths, verification-first RTL, FPGA-to-ASIC portability, and security built into the architecture, not bolted on.',
+  title: 'Space-grade compute architecture — RisingCompute',
+  description: 'How we build onboard compute for space and robotics: parallel-by-design datapaths, verification-first RTL with UVM coverage, FPGA-to-ASIC portability, and security built into the architecture rather than bolted on.',
   canonical: '/technology',
 }))
 

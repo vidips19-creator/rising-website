@@ -38,16 +38,30 @@ useSeo(() => {
     description: p.excerpt,
     canonical: `/blog/${p.slug}`,
     ogType: 'article',
-    jsonLd: {
-      '@context': 'https://schema.org',
-      '@type': 'BlogPosting',
-      headline: p.title,
-      description: p.excerpt,
-      url: `${SITE_URL}/blog/${p.slug}`,
-      datePublished: p.published_at,
-      author: { '@type': 'Person', name: p.author_name },
-      publisher: { '@type': 'Organization', name: 'RisingCompute' },
-    },
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BlogPosting',
+        headline: p.title,
+        description: p.excerpt,
+        url: `${SITE_URL}/blog/${p.slug}`,
+        mainEntityOfPage: `${SITE_URL}/blog/${p.slug}`,
+        image: `${SITE_URL}/og-image.png`,
+        datePublished: p.published_at,
+        dateModified: p.published_at,
+        author: { '@type': 'Person', name: p.author_name },
+        publisher: { '@id': `${SITE_URL}/#organization` },
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+          { '@type': 'ListItem', position: 2, name: 'Insights', item: `${SITE_URL}/blog` },
+          { '@type': 'ListItem', position: 3, name: p.title, item: `${SITE_URL}/blog/${p.slug}` },
+        ],
+      },
+    ],
   }
 })
 

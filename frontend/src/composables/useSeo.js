@@ -1,7 +1,12 @@
 import { watchEffect } from 'vue'
 
 export const SITE_NAME = 'RisingCompute'
-export const SITE_URL = 'https://risingcompute.in'
+// Must match the domain Vercel actually serves. risingcompute.in 308-redirects
+// to www, so canonicals/sitemap/JSON-LD point at www too — otherwise every
+// canonical names a URL that immediately redirects.
+export const SITE_URL = 'https://www.risingcompute.in'
+// 1200x630 card used for link previews (LinkedIn, X, WhatsApp, Slack).
+export const SITE_OG_IMAGE = `${SITE_URL}/og-image.png`
 
 function upsertMeta(attr, key, content) {
   if (!content) return
@@ -63,14 +68,25 @@ export function useSeo(getMeta) {
     upsertMeta('name', 'description', description)
     upsertLink('canonical', canonical)
 
+    const image = meta.image ? `${SITE_URL}${meta.image}` : SITE_OG_IMAGE
+
     upsertMeta('property', 'og:title', title)
     upsertMeta('property', 'og:description', description)
     upsertMeta('property', 'og:type', meta.ogType || 'website')
     upsertMeta('property', 'og:url', canonical)
+    upsertMeta('property', 'og:site_name', SITE_NAME)
+    upsertMeta('property', 'og:locale', 'en_IN')
+    // twitter:card is summary_large_image, which renders as a bare text link
+    // unless an image is actually supplied.
+    upsertMeta('property', 'og:image', image)
+    upsertMeta('property', 'og:image:width', '1200')
+    upsertMeta('property', 'og:image:height', '630')
+    upsertMeta('property', 'og:image:alt', title)
 
     upsertMeta('name', 'twitter:card', 'summary_large_image')
     upsertMeta('name', 'twitter:title', title)
     upsertMeta('name', 'twitter:description', description)
+    upsertMeta('name', 'twitter:image', image)
 
     const robotsEl = document.head.querySelector('meta[name="robots"]')
     if (meta.noindex) {

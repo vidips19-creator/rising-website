@@ -25,8 +25,8 @@ async function load() {
 onMounted(load)
 
 useSeo(() => ({
-  title: 'RisingCompute — Accelerating the compute',
-  description: 'Parallel hardware architectures and IP cores for AI, space, and robotics. Designed in India, flown in orbit.',
+  title: 'RisingCompute — Space-grade compute IP cores for AI, satellites & robotics',
+  description: 'Space-grade compute IP cores for satellites, defence electronics, and robotics: AI inference, hardware cryptography, and SpaceWire/CAN communication blocks. Flight-proven, designed in India, licensed for your FPGA or ASIC.',
   canonical: '/',
 }))
 

@@ -21,8 +21,8 @@ async function load() {
 onMounted(load)
 
 useSeo(() => ({
-  title: 'Careers — RisingCompute',
-  description: "Build silicon that flies. Founder-led engineering, real flight-heritage IP, and ownership over a block, not a sliver.",
+  title: 'Careers — RTL, verification & DSP roles at RisingCompute',
+  description: "Build silicon that flies. VLSI, RTL, verification, and DSP roles on space-grade compute IP — founder-led engineering, real flight-heritage work, and ownership over a block, not a sliver.",
   canonical: '/careers',
   jsonLd: jobs.value.length ? {
     '@context': 'https://schema.org',

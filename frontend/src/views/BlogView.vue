@@ -22,8 +22,8 @@ async function load() {
 onMounted(load)
 
 useSeo(() => ({
-  title: 'Insights — RisingCompute',
-  description: 'Notes from the lab: flight-heritage IP, AI inference on the edge, and building a sovereign IP stack.',
+  title: 'Insights on space compute & semiconductor IP — RisingCompute',
+  description: 'Notes from the lab on onboard satellite computing, flight-heritage IP, INT8 AI inference at the edge, and building an Indian sovereign semiconductor IP stack.',
   canonical: '/blog',
   jsonLd: posts.value.length ? {
     '@context': 'https://schema.org',

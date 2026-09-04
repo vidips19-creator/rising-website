@@ -15,8 +15,8 @@ const requested = String(route.query.interest || '')
 const defaultInterest = INTERESTS.includes(requested) ? requested : 'other'
 
 useSeo(() => ({
-  title: 'Talk to us — RisingCompute',
-  description: 'Start an evaluation. Conversations land with an engineer, not a sales rep. One business-day reply.',
+  title: 'Request an IP core evaluation or datasheet — RisingCompute',
+  description: 'Start an evaluation of our space-grade AI inference, cryptography, or communication IP cores. Conversations land with an engineer, not a sales rep. One business-day reply.',
   canonical: '/contact',
 }))
 </script>

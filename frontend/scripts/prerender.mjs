@@ -17,7 +17,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(__dirname, '..')
 const distDir = path.join(root, 'dist')
 
-const SITE_URL = 'https://risingcompute.in'
+// Must match src/composables/useSeo.js — the apex 308-redirects to www, so
+// sitemap/robots/llms entries name www to avoid pointing crawlers at a redirect.
+const SITE_URL = 'https://www.risingcompute.in'
 const API_BASE = process.env.PRERENDER_API_BASE || 'https://backend.risingcompute.in'
 const PORT = 4173
 // Set PRERENDER=0 to build the SPA without DOM snapshots.
@@ -91,13 +93,32 @@ function buildRobots() {
 }
 
 function buildSitemap(products, posts) {
+  const today = new Date().toISOString().slice(0, 10)
+  // Product and marketing pages change when the catalogue does; posts are
+  // dated by their own published_at and rarely change afterwards.
   const entries = [
-    ...STATIC_ROUTES.map((p) => ({ loc: `${SITE_URL}${p}`, priority: p === '/' ? '1.0' : '0.7' })),
-    ...products.map((p) => ({ loc: `${SITE_URL}/products/${p.slug}`, priority: '0.8' })),
-    ...posts.map((p) => ({ loc: `${SITE_URL}/blog/${p.slug}`, priority: '0.6', lastmod: p.published_at })),
+    ...STATIC_ROUTES.map((p) => ({
+      loc: `${SITE_URL}${p}`,
+      priority: p === '/' ? '1.0' : p === '/products' ? '0.9' : '0.7',
+      changefreq: 'weekly',
+      lastmod: today,
+    })),
+    ...products.map((p) => ({
+      loc: `${SITE_URL}/products/${p.slug}`,
+      priority: '0.9',
+      changefreq: 'monthly',
+      lastmod: today,
+    })),
+    ...posts.map((p) => ({
+      loc: `${SITE_URL}/blog/${p.slug}`,
+      priority: '0.6',
+      changefreq: 'yearly',
+      lastmod: p.published_at,
+    })),
   ]
   const body = entries.map((e) => `  <url>
     <loc>${e.loc}</loc>${e.lastmod ? `\n    <lastmod>${String(e.lastmod).slice(0, 10)}</lastmod>` : ''}
+    <changefreq>${e.changefreq}</changefreq>
     <priority>${e.priority}</priority>
   </url>`).join('\n')
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`

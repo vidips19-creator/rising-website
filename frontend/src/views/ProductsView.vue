@@ -22,8 +22,8 @@ async function load() {
 onMounted(load)
 
 useSeo(() => ({
-  title: 'Products — RisingCompute',
-  description: 'Three production-bound IP cores for AI, space, and robotics: AI inference, cybersecurity, and communication protocol blocks. Quote-based licensing.',
+  title: 'Compute IP cores for space, AI & robotics — RisingCompute',
+  description: 'Three production-bound semiconductor IP cores for satellite payloads, defence electronics, and robotics: AI inference, hardware cryptography, and SpaceWire/CAN/UART communication blocks. FPGA and ASIC portable, quote-based licensing.',
   canonical: '/products',
   jsonLd: products.value.length ? {
     '@context': 'https://schema.org',

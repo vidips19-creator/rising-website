@@ -5,7 +5,14 @@ import ContactForm from '@/components/ContactForm.vue'
 import { useSeo } from '@/composables/useSeo'
 
 const route = useRoute()
-const defaultInterest = String(route.query.interest || 'other')
+// Must stay in step with ContactSubmission.INTEREST_CHOICES on the backend.
+// An unrecognised ?interest= would otherwise preselect nothing and come back
+// as a 400 the form has no field-level error slot to show.
+const INTERESTS = [
+  'ai-ip', 'security-ip', 'comms-ip', 'custom-asic', 'careers', 'press', 'other',
+]
+const requested = String(route.query.interest || '')
+const defaultInterest = INTERESTS.includes(requested) ? requested : 'other'
 
 useSeo(() => ({
   title: 'Talk to us — RisingCompute',

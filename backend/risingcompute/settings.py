@@ -179,7 +179,13 @@ CORS_ALLOWED_ORIGINS = config(
     default=(
         "https://risingcompute.in,https://www.risingcompute.in,"
         "https://rising-web-frontend.vercel.app,"
-        "http://localhost:5173,http://127.0.0.1:5173"
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        # :4173 is the preview server the prerender step boots at build time.
+        # A production bundle calls the API at its absolute origin, so the
+        # prerendering browser is cross-origin and needs this entry -- without
+        # it every prerendered page bakes in a failed-to-load shell instead of
+        # real content, which is what crawlers would then index.
+        "http://localhost:4173,http://127.0.0.1:4173"
     ),
     cast=Csv(),
 )

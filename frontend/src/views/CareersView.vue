@@ -3,16 +3,22 @@ import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
 import SectionHero from '@/components/SectionHero.vue'
+import LoadError from '@/components/LoadError.vue'
 import { useSeo } from '@/composables/useSeo'
 
 const jobs = ref([])
 const loading = ref(true)
+const error = ref(false)
 
-onMounted(async () => {
+async function load() {
+  loading.value = true
+  error.value = false
   try { jobs.value = await api.listJobs() }
-  catch (e) {}
+  catch (e) { error.value = true }
   finally { loading.value = false }
-})
+}
+
+onMounted(load)
 
 useSeo(() => ({
   title: 'Careers — RisingCompute',
@@ -79,6 +85,11 @@ useSeo(() => ({
       <h2>What we're hiring for.</h2>
 
       <div v-if="loading" class="dim mono">Loading…</div>
+      <LoadError
+        v-else-if="error"
+        message="We couldn't load the open roles just now."
+        @retry="load"
+      />
       <div v-else-if="!jobs.length" class="empty">
         <p class="muted">
           No open roles posted right now. We always want to hear from VLSI, RTL,

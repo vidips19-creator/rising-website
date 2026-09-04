@@ -4,16 +4,22 @@ import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
 import SectionHero from '@/components/SectionHero.vue'
 import FounderCard from '@/components/FounderCard.vue'
+import LoadError from '@/components/LoadError.vue'
 import { useSeo } from '@/composables/useSeo'
 
 const founders = ref([])
 const loading = ref(true)
+const error = ref(false)
 
-onMounted(async () => {
+async function load() {
+  loading.value = true
+  error.value = false
   try { founders.value = await api.listFounders() }
-  catch (e) {}
+  catch (e) { error.value = true }
   finally { loading.value = false }
-})
+}
+
+onMounted(load)
 
 useSeo(() => ({
   title: 'About — RisingCompute',
@@ -76,6 +82,11 @@ const values = [
       </div>
 
       <div v-if="loading" class="dim mono">Loading…</div>
+      <LoadError
+        v-else-if="error"
+        message="We couldn't load the founder profiles just now."
+        @retry="load"
+      />
       <div v-else class="grid grid--3">
         <FounderCard v-for="f in founders" :key="f.name" :founder="f" />
       </div>

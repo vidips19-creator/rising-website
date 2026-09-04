@@ -4,16 +4,22 @@ import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
 import SectionHero from '@/components/SectionHero.vue'
 import ProductCard from '@/components/ProductCard.vue'
+import LoadError from '@/components/LoadError.vue'
 import { useSeo, SITE_URL } from '@/composables/useSeo'
 
 const products = ref([])
 const loading = ref(true)
+const error = ref(false)
 
-onMounted(async () => {
+async function load() {
+  loading.value = true
+  error.value = false
   try { products.value = await api.listProducts() }
-  catch (e) {}
+  catch (e) { error.value = true }
   finally { loading.value = false }
-})
+}
+
+onMounted(load)
 
 useSeo(() => ({
   title: 'Products — RisingCompute',
@@ -42,6 +48,11 @@ useSeo(() => ({
   <section class="section">
     <div class="container">
       <div v-if="loading" class="dim mono">Loading…</div>
+      <LoadError
+        v-else-if="error"
+        message="We couldn't load the IP catalogue just now."
+        @retry="load"
+      />
       <div v-else class="grid grid--3">
         <ProductCard v-for="p in products" :key="p.slug" :product="p" />
       </div>

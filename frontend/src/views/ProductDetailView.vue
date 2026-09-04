@@ -2,20 +2,26 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { api } from '@/api/client'
+import LoadError from '@/components/LoadError.vue'
 import { useSeo, SITE_URL } from '@/composables/useSeo'
 
 const route = useRoute()
 const product = ref(null)
 const loading = ref(true)
 const notFound = ref(false)
+const error = ref(false)
 
 async function load(slug) {
   loading.value = true
   notFound.value = false
+  error.value = false
   try {
     product.value = await api.getProduct(slug)
   } catch (e) {
-    notFound.value = true
+    // Only a real 404 means the product is gone; anything else (API down,
+    // 500, network) is a load failure and shouldn't claim it never existed.
+    if (e.response?.status === 404) notFound.value = true
+    else error.value = true
   } finally {
     loading.value = false
   }
@@ -55,6 +61,10 @@ const contactInterest = computed(() => interestMap[product.value?.category] || '
 
 <template>
   <div v-if="loading" class="container section dim mono">Loading…</div>
+
+  <div v-else-if="error" class="container section">
+    <LoadError message="We couldn't load this product just now." @retry="load(route.params.slug)" />
+  </div>
 
   <section v-else-if="notFound" class="section text-center">
     <div class="container">

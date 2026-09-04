@@ -3,20 +3,26 @@ import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
 import ProductCard from '@/components/ProductCard.vue'
+import LoadError from '@/components/LoadError.vue'
 import { useSeo } from '@/composables/useSeo'
 
 const products = ref([])
 const posts = ref([])
 const loading = ref(true)
+const error = ref(false)
 
-onMounted(async () => {
+async function load() {
+  loading.value = true
+  error.value = false
   try {
     const [p, b] = await Promise.all([api.listProducts(), api.listPosts()])
     products.value = p
     posts.value = b.slice(0, 3)
-  } catch (e) { /* surface a friendlier UI in production */ }
+  } catch (e) { error.value = true }
   finally { loading.value = false }
-})
+}
+
+onMounted(load)
 
 useSeo(() => ({
   title: 'RisingCompute — Accelerating the compute',
@@ -132,6 +138,11 @@ const values = [
       </div>
 
       <div v-if="loading" class="dim mono">Loading products…</div>
+      <LoadError
+        v-else-if="error"
+        message="We couldn't load the IP catalogue just now."
+        @retry="load"
+      />
       <div v-else class="grid grid--3">
         <ProductCard v-for="p in products" :key="p.slug" :product="p" />
       </div>
@@ -168,6 +179,11 @@ const values = [
       </div>
 
       <div v-if="loading" class="dim mono">Loading…</div>
+      <LoadError
+        v-else-if="error"
+        message="We couldn't load the latest posts just now."
+        @retry="load"
+      />
       <div v-else class="grid grid--3">
         <RouterLink
           v-for="post in posts"

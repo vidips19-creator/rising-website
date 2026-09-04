@@ -3,17 +3,23 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
 import SectionHero from '@/components/SectionHero.vue'
+import LoadError from '@/components/LoadError.vue'
 import { useSeo, SITE_URL } from '@/composables/useSeo'
 
 const posts = ref([])
 const loading = ref(true)
+const error = ref(false)
 const activeCategory = ref('all')
 
-onMounted(async () => {
+async function load() {
+  loading.value = true
+  error.value = false
   try { posts.value = await api.listPosts() }
-  catch (e) {}
+  catch (e) { error.value = true }
   finally { loading.value = false }
-})
+}
+
+onMounted(load)
 
 useSeo(() => ({
   title: 'Insights — RisingCompute',
@@ -72,6 +78,11 @@ function fmtDate(iso) {
       </div>
 
       <div v-if="loading" class="dim mono">Loading…</div>
+      <LoadError
+        v-else-if="error"
+        message="We couldn't load the insights feed just now."
+        @retry="load"
+      />
       <div v-else class="grid grid--2 posts">
         <RouterLink
           v-for="post in filtered"

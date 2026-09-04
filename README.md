@@ -126,7 +126,7 @@ Submission endpoints are rate-limited to 30/hour per anonymous IP.
 
 **Frontend (Vue SPA):**
 
-1. Set `VITE_API_BASE_URL=https://risingcompute.in` (or your API host).
+1. Set `VITE_API_BASE_URL=https://backend.risingcompute.in` and `PRERENDER_API_BASE=https://backend.risingcompute.in` in Vercel.
 2. `npm run build` → runs `vite build`, then prerenders every route (home, products, product details, blog, blog posts, etc.) into real static HTML via `scripts/prerender.mjs`, and emits `dist/sitemap.xml`, `dist/robots.txt`, `dist/llms.txt`.
    - **This step needs the backend API reachable during the build** — it fetches live products/posts to know which routes to prerender. By default it hits `http://127.0.0.1:8000` (override with `PRERENDER_API_BASE=...`), so build on the same box as gunicorn, after the backend is already up.
    - Prerendering exists so search engines and AI/LLM crawlers (most of which don't execute JavaScript) see real page content instead of an empty SPA shell. See `frontend/src/composables/useSeo.js` for the per-page meta/JSON-LD logic captured by the prerender step.

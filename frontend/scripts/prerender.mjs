@@ -18,7 +18,7 @@ const root = path.resolve(__dirname, '..')
 const distDir = path.join(root, 'dist')
 
 const SITE_URL = 'https://risingcompute.in'
-const API_BASE = process.env.PRERENDER_API_BASE || 'http://127.0.0.1:8000'
+const API_BASE = process.env.PRERENDER_API_BASE || 'https://backend.risingcompute.in'
 const PORT = 4173
 
 const STATIC_ROUTES = ['/', '/about', '/products', '/technology', '/careers', '/blog', '/contact']

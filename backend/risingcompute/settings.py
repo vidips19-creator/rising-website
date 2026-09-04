@@ -20,7 +20,7 @@ SECRET_KEY = config("DJANGO_SECRET_KEY", default="dev-insecure-key-change-me")
 DEBUG = config("DJANGO_DEBUG", default=False, cast=bool)
 ALLOWED_HOSTS = config(
     "DJANGO_ALLOWED_HOSTS",
-    default="localhost,127.0.0.1",
+    default="backend.risingcompute.in,localhost,127.0.0.1",
     cast=Csv(),
 )
 
@@ -130,7 +130,7 @@ REST_FRAMEWORK = {
 # --------------------------------------------------------------------------- #
 CORS_ALLOWED_ORIGINS = config(
     "CORS_ALLOWED_ORIGINS",
-    default="http://localhost:5173,http://127.0.0.1:5173",
+    default="https://risingcompute.in,https://www.risingcompute.in,https://rising-web-frontend.vercel.app,http://localhost:5173,http://127.0.0.1:5173",
     cast=Csv(),
 )
 CORS_ALLOW_CREDENTIALS = True
@@ -140,7 +140,7 @@ CORS_ALLOW_CREDENTIALS = True
 # the request before it reaches the view.
 CSRF_TRUSTED_ORIGINS = config(
     "CSRF_TRUSTED_ORIGINS",
-    default="https://risingcompute.in,https://www.risingcompute.in",
+    default="https://risingcompute.in,https://www.risingcompute.in,https://rising-web-frontend.vercel.app",
     cast=Csv(),
 )
 

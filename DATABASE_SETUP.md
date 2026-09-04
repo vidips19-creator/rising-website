@@ -95,8 +95,9 @@ In `backend/.env` (copy from `backend/.env.example`), set:
 DATABASE_URL=postgres://risingcompute:your-password-here@127.0.0.1:5432/risingcompute
 DJANGO_SECRET_KEY=generate-a-50-char-random-string
 DJANGO_DEBUG=False
-DJANGO_ALLOWED_HOSTS=risingcompute.in,www.risingcompute.in,localhost,127.0.0.1
-CORS_ALLOWED_ORIGINS=https://risingcompute.in,https://www.risingcompute.in,http://localhost:5173
+DJANGO_ALLOWED_HOSTS=backend.risingcompute.in,localhost,127.0.0.1
+CORS_ALLOWED_ORIGINS=https://risingcompute.in,https://www.risingcompute.in,https://rising-web-frontend.vercel.app,http://localhost:5173
+CSRF_TRUSTED_ORIGINS=https://risingcompute.in,https://www.risingcompute.in,https://rising-web-frontend.vercel.app
 ```
 
 Generate a Django secret key:

@@ -1,8 +1,10 @@
 import axios from 'axios'
 
-// In dev, leave VITE_API_BASE_URL empty and let Vite proxy /api → Django.
-// In prod, set VITE_API_BASE_URL=https://api.risingcompute.in (or same origin).
-const baseURL = (import.meta.env.VITE_API_BASE_URL || '') + '/api'
+// In dev, leave VITE_API_BASE_URL empty and let Vite proxy /api -> Django.
+// In prod, set VITE_API_BASE_URL=https://backend.risingcompute.in.
+const apiOrigin = import.meta.env.VITE_API_BASE_URL
+  || (import.meta.env.PROD ? 'https://backend.risingcompute.in' : '')
+const baseURL = apiOrigin + '/api'
 
 const client = axios.create({
   baseURL,

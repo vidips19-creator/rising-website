@@ -89,14 +89,42 @@ WSGI_APPLICATION = "risingcompute.wsgi.application"
 # instance would pin a Postgres connection and quickly exhaust the server's
 # connection limit. Persistent connections stay on for long-running gunicorn
 # deploys, where they are a real win.
-DATABASE_URL = config(
-    "DATABASE_URL",
-    default="postgres://risingcompute:risingcompute@127.0.0.1:5432/risingcompute",
-)
+def _resolve_database_url() -> str:
+    """
+    Find the Postgres URL, whatever the host chose to call it.
+
+    Vercel's Neon integration lets you set a prefix for the variables it
+    injects, and then everything arrives as RISINGCOMPUTE_DATABASE_URL,
+    RISINGCOMPUTE_POSTGRES_URL and so on -- the plain DATABASE_URL Django
+    expects is simply absent, and the app silently falls back to localhost.
+
+    Resolving the prefixed name here (rather than hand-copying the value into
+    a second variable) means a Neon password rotation, which rewrites the
+    integration's variables, doesn't quietly leave a stale copy behind.
+    """
+    for name in ("DATABASE_URL", "POSTGRES_URL"):
+        value = config(name, default="")
+        if value:
+            return value
+
+    # Suffixes are matched exactly, so the pooled URL wins over variants like
+    # <PREFIX>_POSTGRES_URL_NO_SSL / _NON_POOLING that we don't want here.
+    for suffix in ("_DATABASE_URL", "_POSTGRES_URL"):
+        for key, value in sorted(os.environ.items()):
+            if key.endswith(suffix) and value:
+                return value
+
+    return "postgres://risingcompute:risingcompute@127.0.0.1:5432/risingcompute"
+
+
+DATABASE_URL = _resolve_database_url()
 
 DATABASES = {
-    "default": dj_database_url.config(
-        default=DATABASE_URL,
+    # parse(), not config(): config() re-reads os.environ["DATABASE_URL"]
+    # itself and would ignore the URL resolved above -- and an empty-but-set
+    # DATABASE_URL makes it return {}, i.e. no database at all.
+    "default": dj_database_url.parse(
+        DATABASE_URL,
         conn_max_age=0 if IS_SERVERLESS else 600,
         # Managed Postgres (Neon, Supabase, RDS...) requires TLS.
         ssl_require=config("DATABASE_SSL_REQUIRE", default=IS_SERVERLESS, cast=bool),

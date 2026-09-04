@@ -89,17 +89,28 @@ WSGI_APPLICATION = "risingcompute.wsgi.application"
 # instance would pin a Postgres connection and quickly exhaust the server's
 # connection limit. Persistent connections stay on for long-running gunicorn
 # deploys, where they are a real win.
+DATABASE_URL = config(
+    "DATABASE_URL",
+    default="postgres://risingcompute:risingcompute@127.0.0.1:5432/risingcompute",
+)
+
 DATABASES = {
     "default": dj_database_url.config(
-        default=config(
-            "DATABASE_URL",
-            default="postgres://risingcompute:risingcompute@127.0.0.1:5432/risingcompute",
-        ),
+        default=DATABASE_URL,
         conn_max_age=0 if IS_SERVERLESS else 600,
         # Managed Postgres (Neon, Supabase, RDS...) requires TLS.
         ssl_require=config("DATABASE_SSL_REQUIRE", default=IS_SERVERLESS, cast=bool),
     ),
 }
+
+# Neon and Supabase hand out a *pooled* URL by default (PgBouncer in
+# transaction mode, hostname ...-pooler...). A transaction pooler hands each
+# statement to whichever backend is free, so a server-side cursor opened by
+# one statement isn't there for the next -- Django has to stop using them.
+_IS_POOLED = "-pooler" in DATABASE_URL or "pgbouncer" in DATABASE_URL
+DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = config(
+    "DISABLE_SERVER_SIDE_CURSORS", default=_IS_POOLED, cast=bool
+)
 
 # --------------------------------------------------------------------------- #
 # Auth, i18n, static

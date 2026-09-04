@@ -32,8 +32,28 @@ async function fetchJson(url) {
   return res.json()
 }
 
+async function launchBrowser() {
+  // Playwright's bundled Chromium can't start on Vercel's build image -- the
+  // download succeeds but the binary is missing shared libraries, so the
+  // launch throws and prerendering silently degrades to an SPA shell.
+  // @sparticuz/chromium is the same browser packaged with those libraries
+  // statically linked for Amazon Linux, which is what Vercel builds on.
+  if (process.env.VERCEL) {
+    try {
+      const { default: packaged } = await import('@sparticuz/chromium')
+      const executablePath = await packaged.executablePath()
+      console.log('[prerender] using @sparticuz/chromium at', executablePath)
+      return await chromium.launch({ executablePath, args: packaged.args })
+    } catch (err) {
+      console.warn('[prerender] @sparticuz/chromium unavailable:', err.message)
+      console.warn('[prerender] falling back to the bundled browser')
+    }
+  }
+  return chromium.launch()
+}
+
 async function renderRoutes(baseUrl, routes) {
-  const browser = await chromium.launch()
+  const browser = await launchBrowser()
   const page = await browser.newPage()
   page.on('pageerror', (err) => console.warn('[prerender] page error:', err.message))
   try {

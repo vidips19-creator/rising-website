@@ -1,0 +1,35 @@
+<script setup>
+// Shown when a content fetch fails. Without it the views resolve from
+// "Loading…" to an empty section, which reads as "there is nothing here"
+// rather than "the API didn't answer".
+defineProps({
+  message: {
+    type: String,
+    default: "We couldn't load this content just now.",
+  },
+})
+defineEmits(['retry'])
+</script>
+
+<template>
+  <div class="load-error">
+    <p class="muted">{{ message }}</p>
+    <button type="button" class="btn btn--ghost" @click="$emit('retry')">
+      Try again
+    </button>
+  </div>
+</template>
+
+<style scoped>
+.load-error {
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  text-align: center;
+  margin-top: var(--space-5);
+}
+.load-error p {
+  margin: 0 0 var(--space-4);
+}
+</style>

@@ -11,7 +11,6 @@ const client = axios.create({
   timeout: 15000,
   headers: { 'Content-Type': 'application/json' },
 })
-
 export const api = {
   // Content
   listProducts: () => client.get('/products/').then(r => r.data),
@@ -20,6 +19,15 @@ export const api = {
   listPosts: () => client.get('/posts/').then(r => r.data),
   getPost: (slug) => client.get(`/posts/${slug}/`).then(r => r.data),
   listJobs: () => client.get('/jobs/').then(r => r.data),
+
+  // Edge Computing
+  uploadFile: (formData) =>
+    client.post('/upload/', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then(r => r.data),
+
+  getFileResult: (fileId) =>
+    client.get(`/files/${fileId}/`).then(r => r.data),
 
   // Submissions
   submitContact: (payload) => client.post('/contact/', payload).then(r => r.data),
@@ -30,5 +38,4 @@ export const api = {
       headers: { 'Content-Type': 'multipart/form-data' },
     }).then(r => r.data),
 }
-
 export default client

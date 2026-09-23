@@ -39,6 +39,7 @@ ALLOWED_HOSTS += [".vercel.app"]
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
+    "edgecomputing",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
@@ -304,3 +305,5 @@ if not DEBUG:
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = "DENY"
+    MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'

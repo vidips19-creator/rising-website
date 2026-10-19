@@ -1,0 +1,40 @@
+stages:
+  - test
+
+frontend_build:
+  stage: test
+  image: node:20
+  before_script:
+    - cd frontend
+  script:
+    - npm ci
+    - npm run build
+  variables:
+    PRERENDER: "0"
+  cache:
+    key:
+      files:
+        - frontend/package-lock.json
+    paths:
+      - frontend/node_modules/
+
+backend_checks:
+  stage: test
+  image: python:3.12
+  services:
+    - name: postgres:17
+      alias: postgres
+  variables:
+    POSTGRES_DB: risingcompute
+    POSTGRES_USER: risingcompute
+    POSTGRES_PASSWORD: ci-password
+    DJANGO_SECRET_KEY: ci-test-secret-key
+    DJANGO_DEBUG: "True"
+    DATABASE_URL: postgres://risingcompute:ci-password@postgres:5432/risingcompute
+  before_script:
+    - cd backend
+    - python -m pip install --upgrade pip
+    - pip install -r requirements.txt
+  script:
+    - python manage.py check
+    - python manage.py test

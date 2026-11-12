@@ -1,4 +1,5 @@
 <script setup>
+import HeroEarth from '../components/HeroEarth.vue'
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
@@ -38,81 +39,8 @@ const values = [
 </script>
 
 <template>
-  <!-- HERO -->
-  <section class="hero">
-    <div class="container hero__inner">
-      <div class="hero__copy">
-        <span class="eyebrow">Semiconductor IP · India · Flight-heritage</span>
-        <h1>Accelerating the compute.</h1>
-        <p class="hero__sub">
-          Parallel hardware architectures and IP cores for <strong>AI</strong>, <strong>space</strong>,
-          and <strong>robotics</strong>. Designed in India, flown in orbit.
-        </p>
-        <div class="hero__cta">
-          <RouterLink to="/contact" class="btn btn--primary">Talk to us</RouterLink>
-          <RouterLink to="/technology" class="btn btn--ghost">Read the architecture brief →</RouterLink>
-        </div>
-        <div class="hero__proof">
-          <span class="pill">IIST · STIIC</span>
-          <span class="pill">Flight-heritage IP</span>
-          <span class="pill">Founded 2026</span>
-        </div>
-      </div>
-
-      <!-- Decorative compute visual -->
-      <div class="hero__visual" aria-hidden="true">
-        <svg viewBox="0 0 420 420" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="chipGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#00E5FF" stop-opacity="0.55"/>
-              <stop offset="100%" stop-color="#0B1437" stop-opacity="0"/>
-            </linearGradient>
-            <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stop-color="#00E5FF" stop-opacity="0"/>
-              <stop offset="50%" stop-color="#00E5FF" stop-opacity="0.7"/>
-              <stop offset="100%" stop-color="#00E5FF" stop-opacity="0"/>
-            </linearGradient>
-          </defs>
-          <!-- Outer ring -->
-          <circle cx="210" cy="210" r="200" fill="none" stroke="#2A3463" stroke-width="1"/>
-          <circle cx="210" cy="210" r="150" fill="none" stroke="#2A3463" stroke-width="1" stroke-dasharray="2 4"/>
-          <!-- Chip square -->
-          <rect x="130" y="130" width="160" height="160" rx="16" fill="url(#chipGrad)" stroke="#00E5FF" stroke-width="1.5" opacity="0.9"/>
-          <!-- Pins -->
-          <g stroke="#00E5FF" stroke-width="1.5" opacity="0.7">
-            <line x1="50" y1="170" x2="130" y2="170"/>
-            <line x1="50" y1="210" x2="130" y2="210"/>
-            <line x1="50" y1="250" x2="130" y2="250"/>
-            <line x1="290" y1="170" x2="370" y2="170"/>
-            <line x1="290" y1="210" x2="370" y2="210"/>
-            <line x1="290" y1="250" x2="370" y2="250"/>
-            <line x1="170" y1="50" x2="170" y2="130"/>
-            <line x1="210" y1="50" x2="210" y2="130"/>
-            <line x1="250" y1="50" x2="250" y2="130"/>
-            <line x1="170" y1="290" x2="170" y2="370"/>
-            <line x1="210" y1="290" x2="210" y2="370"/>
-            <line x1="250" y1="290" x2="250" y2="370"/>
-          </g>
-          <!-- Inner grid -->
-          <g stroke="#00E5FF" stroke-width="0.6" opacity="0.5">
-            <line x1="170" y1="150" x2="170" y2="270"/>
-            <line x1="210" y1="150" x2="210" y2="270"/>
-            <line x1="250" y1="150" x2="250" y2="270"/>
-            <line x1="150" y1="170" x2="270" y2="170"/>
-            <line x1="150" y1="210" x2="270" y2="210"/>
-            <line x1="150" y1="250" x2="270" y2="250"/>
-          </g>
-          <!-- Animated traveling pulse -->
-          <rect x="50" y="209" width="320" height="2" fill="url(#lineGrad)">
-            <animate attributeName="x" from="-120" to="420" dur="3s" repeatCount="indefinite"/>
-          </rect>
-          <!-- Core text -->
-          <text x="210" y="216" text-anchor="middle" fill="#F4F6FB" font-family="JetBrains Mono" font-size="14" letter-spacing="2">RC-01</text>
-        </svg>
-      </div>
-    </div>
-  </section>
-
+    <HeroEarth />
+  
   <!-- VALUES -->
   <section class="section section--tight">
     <div class="container">
@@ -124,7 +52,7 @@ const values = [
       </div>
     </div>
   </section>
-
+  
   <!-- PRODUCTS -->
   <section class="section">
     <div class="container">
@@ -228,18 +156,26 @@ const values = [
   .hero__visual { order: -1; max-width: 380px; margin: 0 auto; }
 }
 .hero__sub {
-  font-size: 1.2rem;
+  font-size: 1.15rem;
+  line-height: 1.8;
   color: var(--color-text-muted);
-  max-width: 580px;
+  max-width: 560px;
   margin: var(--space-4) 0 var(--space-6);
+  letter-spacing: 0.01em;
 }
-.hero__sub strong { color: var(--color-text); font-weight: 600; }
+
+.hero__sub strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
 .hero__cta {
   display: flex;
   gap: var(--space-3);
   flex-wrap: wrap;
   margin-bottom: var(--space-6);
+  align-items: center;
 }
+
 .hero__proof {
   display: flex;
   flex-wrap: wrap;

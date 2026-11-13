@@ -8,39 +8,45 @@
         class="tag"
         :class="{ l: i === 0 }"
         :ref="(el) => (tags[i] = el)"
+        aria-hidden="true"
       >
         <i></i>
         <span>{{ l }}</span>
       </div>
       <p class="credit">
-        Earth imagery: NASA/GSFC/Reto Stöckli · Satellite model: NASA/Christopher R. Meaney
+        Earth imagery: NASA/GSFC/Reto Stöckli. Satellite model: NASA/Christopher R. Meaney.
       </p>
-      <p class="debug">{{ status }}</p>
     </div>
 
     <div class="beats">
       <div class="beat">
-        <div>
-          <h1>Accelerating the compute.</h1>
-          <p>Space-grade IP cores for AI, satellites and robotics. Designed in India, flown in orbit.</p>
-          <div class="row">
-            <RouterLink class="btn" to="/contact" @mouseenter="playClickSound">Start an evaluation</RouterLink>
-            <RouterLink class="btn ghost" to="/products" @mouseenter="playClickSound">Explore the IP cores</RouterLink>
+        <div class="container">
+          <div class="copy">
+            <h1>Accelerating the compute.</h1>
+            <p>Space-grade IP cores for AI, satellites and robotics. Designed in India, flown in orbit.</p>
+            <div class="row">
+              <RouterLink class="btn btn--primary" to="/contact">Start an evaluation</RouterLink>
+              <RouterLink class="btn btn--ghost" to="/products">Explore the IP cores</RouterLink>
+            </div>
           </div>
         </div>
       </div>
       <div class="beat">
-        <div>
-          <h2>Three cores. One satellite.</h2>
-          <p>AI inference, cryptography and communication blocks: the same kind of IP that has flown in orbit.</p>
+        <div class="container">
+          <div class="copy">
+            <h2>Three cores. One satellite.</h2>
+            <p>AI inference, cryptography and communication blocks: the same kind of IP that has flown in orbit.</p>
+          </div>
         </div>
       </div>
       <div class="beat">
-        <div>
-          <h2>Flight-proven. Now licensable.</h2>
-          <p>Built in the SSPACE lab at IIST, ready to drop into your FPGA or ASIC design.</p>
-          <div class="row">
-            <RouterLink class="btn" to="/products" @mouseenter="playClickSound">See the catalogue</RouterLink>
+        <div class="container">
+          <div class="copy">
+            <h2>Flight-proven. Now licensable.</h2>
+            <p>Built in the SSPACE lab at IIST, ready to drop into your FPGA or ASIC design.</p>
+            <div class="row">
+              <RouterLink class="btn btn--primary" to="/products">See the catalogue</RouterLink>
+            </div>
           </div>
         </div>
       </div>
@@ -66,42 +72,8 @@ const labels = ['AI inference', 'Cybersecurity', 'Communication (SpaceWire, CAN)
 const journey = ref(null)
 const canvas = ref(null)
 const nogl = ref(false)
-const status = ref('textures: loading...')
 const tags = []
 let stop = () => {}
-
-// --- Procedural Sci-Fi Audio Synthesizer ---
-let audioCtx = null
-
-const initAudio = () => {
-  if (audioCtx) return
-  audioCtx = new (window.AudioContext || window.webkitAudioContext)()
-}
-
-const playClickSound = () => {
-  try {
-    initAudio()
-    if (!audioCtx) return
-    
-    const osc = audioCtx.createOscillator()
-    const gain = audioCtx.createGain()
-    
-    osc.type = 'sine'
-    osc.frequency.setValueAtTime(800, audioCtx.currentTime)
-    osc.frequency.exponentialRampToValueAtTime(200, audioCtx.currentTime + 0.05)
-    
-    gain.gain.setValueAtTime(0.05, audioCtx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05)
-    
-    osc.connect(gain)
-    gain.connect(audioCtx.destination)
-    
-    osc.start()
-    osc.stop(audioCtx.currentTime + 0.05)
-  } catch (e) {
-    // Autoplay handled
-  }
-}
 
 onMounted(() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -134,7 +106,6 @@ onMounted(() => {
   const tl = new THREE.TextureLoader()
   tl.loadAsync(TEX_DAY)
     .then((d) => {
-      status.value = 'textures: OK'
       d.colorSpace = THREE.SRGBColorSpace
       d.anisotropy = R.capabilities.getMaxAnisotropy()
       
@@ -146,7 +117,6 @@ onMounted(() => {
       })
     })
     .catch((e) => {
-      status.value = 'TEXTURE ERROR: ' + (e && e.message ? e.message : e)
       console.error('HeroEarth textures:', e)
     })
 
@@ -225,16 +195,14 @@ onMounted(() => {
       fallback()
     })
 
-  // Anchors
+  // Anchors: invisible points on the satellite that the HTML labels track.
+  // The label draws its own marker, so nothing is rendered in the scene.
   const anchors = []
-  const mats = []
   ;[[-0.14, 0.1, -0.1], [0.14, 0.1, -0.1], [0, -0.12, -0.1]].forEach((p) => {
-    const mat = new THREE.MeshBasicMaterial({ color: 0x22d3ee })
-    const o = new THREE.Mesh(new THREE.SphereGeometry(0.014, 16, 16), mat)
+    const o = new THREE.Object3D()
     o.position.set(...p)
     sat.add(o)
     anchors.push(o)
-    mats.push(mat)
   })
 
   // Mouse Parallax Setup
@@ -309,9 +277,18 @@ onMounted(() => {
       ep.z * (wa + wc) + sw.z * wb
     )
 
+    // Keep the close-up clear of the copy: slide the picture right on wide
+    // screens and up on narrow ones, only while the camera is on the satellite.
+    const wide = innerWidth > 820
+    cam.setViewOffset(
+      innerWidth, innerHeight,
+      wide ? -0.17 * wb * innerWidth : 0,
+      wide ? 0 : 0.16 * wb * innerHeight,
+      innerWidth, innerHeight
+    )
+
     const op = ss(0.3, 0.46, sm) * (1 - ss(0.62, 0.74, sm))
     anchors.forEach((a, i) => {
-      a.scale.setScalar(reduce ? 1 : 1.2 + Math.sin(t * 0.005 + i * 2) * 0.4)
       a.getWorldPosition(v)
       v.project(cam)
       const el = tags[i]
@@ -337,31 +314,56 @@ onBeforeUnmount(() => stop())
 </script>
 
 <style scoped>
-.journey { position: relative; height: 400vh; background: #030712; color: #e8ecf4; }
-.journey.nogl { background: radial-gradient(circle at 70% 40%, #1b2a6b, #030712 70%); }
+/* Three beats, one screen each. Scroll progress 0 / 0.5 / 1 lines up with the
+   camera's wide shot, satellite close-up (labels on), and pull-back. */
+.journey { position: relative; height: 300vh; background: var(--color-space); }
+.journey.nogl { background: radial-gradient(circle at 70% 40%, #1b2a6b, var(--color-space) 70%); }
+.journey.nogl canvas { display: none; }
+/* Hand the dark scene back to the indigo page at the very end. */
+.journey::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 24vh;
+  z-index: 3;
+  background: linear-gradient(180deg, transparent, var(--color-bg));
+  pointer-events: none;
+}
 .stage { position: sticky; top: 0; height: 100vh; overflow: hidden; }
 canvas { display: block; width: 100%; height: 100%; }
-.beats { position: absolute; top: 0; left: 0; right: 0; z-index: 2; pointer-events: none; }
-.beat { min-height: 100vh; display: flex; align-items: center; padding: 96px 24px; }
-.beat > div { max-width: 520px; }
-.debug { position: absolute; left: 16px; bottom: 12px; z-index: 3; margin: 0; font-size: 12px; color: #22d3ee; }
-.beat h1 { font-size: clamp(40px, 5vw, 72px); font-weight: 800; line-height: 1.02; letter-spacing: -0.02em; margin: 0; color: #fff; }
-.beat h2 { font-size: clamp(34px, 4.6vw, 58px); font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; margin: 0; color: #fff; }
-.beat p { font-size: 19px; line-height: 1.5; color: #b9c2e3; margin: 20px 0 0; }
-.row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 28px; pointer-events: auto; }
-.btn { display: inline-block; background: #22d3ee; color: #0b1437; font-weight: 600; padding: 13px 22px; border-radius: 8px; text-decoration: none; transition: transform 0.2s ease, box-shadow 0.2s ease; }
-.btn:hover { transform: translateY(-2px); box-shadow: 0 0 20px rgba(34, 211, 238, 0.4); }
-.btn.ghost { background: none; color: #fff; border: 1px solid #3a4a8a; }
-.tag { position: absolute; left: 0; top: 0; z-index: 1; display: flex; align-items: center; opacity: 0; pointer-events: none; font-size: 14px; font-weight: 600; white-space: nowrap; will-change: transform; transition: opacity 0.3s ease; }
-.tag i { width: 10px; height: 10px; margin: -5px; border: 2px solid #22d3ee; border-radius: 50%; flex: none; box-shadow: 0 0 8px #22d3ee; }
-.tag span { position: relative; margin-left: 30px; padding: 6px 12px; background: rgba(5, 10, 31, 0.85); backdrop-filter: blur(8px); border: 1px solid rgba(34, 211, 238, 0.4); border-radius: 6px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
-.tag span::before { content: ''; position: absolute; left: -26px; top: 50%; width: 26px; height: 1px; background: #22d3ee; }
+
+.beats { position: absolute; inset: 0 0 auto 0; z-index: 4; pointer-events: none; }
+.beat { height: 100vh; display: flex; align-items: center; padding: var(--nav-height) 0 var(--space-8); }
+.copy { max-width: 520px; }
+.copy h1 { font-size: clamp(var(--text-3xl), 5vw, var(--text-5xl)); line-height: 1.05; margin: 0; }
+.copy h2 { font-size: clamp(var(--text-2xl), 4.4vw, var(--text-4xl)); line-height: 1.1; margin: 0; }
+.copy p { font-size: var(--text-lg); line-height: 1.5; color: var(--color-text-muted); margin: var(--space-5) 0 0; max-width: 34ch; }
+.row { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-6); pointer-events: auto; }
+.row .btn--ghost { background: var(--color-space); }
+
+.tag { position: absolute; left: 0; top: 0; z-index: 1; display: flex; align-items: center; opacity: 0; pointer-events: none; font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap; will-change: transform; }
+.tag i { width: 8px; height: 8px; margin: -4px; background: var(--color-accent); border-radius: 50%; flex: none; }
+.tag span { position: relative; margin-left: 36px; padding: var(--space-2) var(--space-3); background: var(--color-space); border: 1px solid var(--color-border); border-radius: var(--radius-sm); color: var(--color-text); }
+.tag span::before { content: ''; position: absolute; left: -32px; top: 50%; width: 32px; height: 1px; background: var(--color-accent); }
 .tag.l { flex-direction: row-reverse; }
-.tag.l span { margin: 0 30px 0 0; }
-.tag.l span::before { left: auto; right: -26px; }
-.credit { position: absolute; right: 16px; bottom: 12px; margin: 0; font-size: 11px; color: #6b7280; }
+.tag.l span { margin: 0 36px 0 0; }
+.tag.l span::before { left: auto; right: -32px; }
+
+.credit { position: absolute; right: var(--space-4); bottom: var(--space-3); margin: 0; max-width: none; font-size: var(--text-meta); color: var(--color-text-dim); }
+
 @media (max-width: 820px) {
-  .beat { align-items: flex-end; padding-bottom: 64px; }
-  .tag { font-size: 12px; }
+  .beat { align-items: flex-end; padding-bottom: var(--space-9); }
+  .copy p { font-size: var(--text-md); }
+  /* Copy sits over the planet on narrow screens; give it a floor to read on. */
+  .stage::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 60%;
+    background: linear-gradient(180deg, transparent, rgba(3, 7, 18, 0.88) 55%);
+    pointer-events: none;
+  }
+  /* Copy owns the bottom of the screen here, so the credit moves up under the nav. */
+  .credit { left: var(--space-5); right: var(--space-5); bottom: auto; top: calc(var(--nav-height) + var(--space-2)); z-index: 1; }
 }
 </style>

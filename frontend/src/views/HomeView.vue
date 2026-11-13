@@ -4,6 +4,8 @@ import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
 import ProductCard from '@/components/ProductCard.vue'
+import PostRow from '@/components/PostRow.vue'
+import CtaBand from '@/components/CtaBand.vue'
 import LoadError from '@/components/LoadError.vue'
 import { useSeo } from '@/composables/useSeo'
 
@@ -31,6 +33,12 @@ useSeo(() => ({
   canonical: '/',
 }))
 
+const heritage = [
+  { figure: '2+', label: 'years in flight programmes' },
+  { figure: '3', label: 'IP cores in customer-ready testing' },
+  { figure: '5', label: 'engineers across system and RTL' },
+]
+
 const values = [
   { name: 'Fast', body: 'Parallel architectures, deterministic latency, throughput-per-watt that ships.' },
   { name: 'Reliable', body: 'Verification-first design. Heritage you can audit, not heritage you have to take on faith.' },
@@ -39,235 +47,122 @@ const values = [
 </script>
 
 <template>
-    <HeroEarth />
-  
+  <HeroEarth />
+
   <!-- VALUES -->
   <section class="section section--tight">
-    <div class="container">
-      <div class="values-grid">
-        <div v-for="v in values" :key="v.name" class="value">
-          <h3>{{ v.name }}.</h3>
-          <p>{{ v.body }}</p>
-        </div>
+    <div class="container cols">
+      <div v-for="v in values" :key="v.name">
+        <h3>{{ v.name }}.</h3>
+        <p>{{ v.body }}</p>
       </div>
     </div>
   </section>
-  
+
   <!-- PRODUCTS -->
-  <section class="section">
+  <section class="section section--ruled">
     <div class="container">
       <div class="section-head">
-        <span class="eyebrow">What we ship</span>
         <h2>One vendor for AI, security, and comms IP.</h2>
-        <p class="muted section-head__lead">
+        <p>
           Our IP catalogue covers the three blocks every modern payload, robot, and edge product
-          ends up integrating — usually from three different vendors.
+          ends up integrating, usually from three different vendors.
         </p>
       </div>
 
-      <div v-if="loading" class="dim mono">Loading products…</div>
+      <p v-if="loading" class="status">Loading the catalogue…</p>
       <LoadError
         v-else-if="error"
-        message="We couldn't load the IP catalogue just now."
+        message="We couldn't load the IP catalogue."
         @retry="load"
       />
-      <div v-else class="grid grid--3">
+      <ul v-else class="ruled">
         <ProductCard v-for="p in products" :key="p.slug" :product="p" />
-      </div>
+      </ul>
     </div>
   </section>
 
   <!-- PROOF -->
-  <section class="section proof">
-    <div class="container proof__inner">
+  <section class="section section--ruled">
+    <div class="container proof">
       <div>
-        <span class="eyebrow">Flight heritage</span>
-        <h2>Our IP has flown.<br/>Yours can too.</h2>
-        <p class="muted">
+        <h2>Our IP has flown.<br />Yours can too.</h2>
+        <p>
           The founding team spent two years inside the SSPACE lab at IIST building computation
           systems for satellites. The IP that flew on those missions is the same IP we're
           productising for the open market.
         </p>
-        <RouterLink to="/about" class="btn btn--ghost">Read our story →</RouterLink>
+        <RouterLink to="/about" class="btn btn--ghost">Read our story</RouterLink>
       </div>
-      <div class="proof__stats">
-        <div><strong>2+</strong><span>years in flight programmes</span></div>
-        <div><strong>3</strong><span>IP cores in customer-ready testing</span></div>
-        <div><strong>5</strong><span>engineers across system + RTL</span></div>
-      </div>
+      <dl class="ruled proof__facts">
+        <div v-for="h in heritage" :key="h.label">
+          <dt class="mono">{{ h.figure }}</dt>
+          <dd>{{ h.label }}</dd>
+        </div>
+      </dl>
     </div>
   </section>
 
   <!-- BLOG -->
-  <section class="section">
+  <section class="section section--ruled">
     <div class="container">
-      <div class="section-head">
-        <span class="eyebrow">Insights</span>
+      <div class="section-head section-head--row">
         <h2>Notes from the lab.</h2>
+        <RouterLink to="/blog">All insights</RouterLink>
       </div>
 
-      <div v-if="loading" class="dim mono">Loading…</div>
+      <p v-if="loading" class="status">Loading posts…</p>
       <LoadError
         v-else-if="error"
-        message="We couldn't load the latest posts just now."
+        message="We couldn't load the latest posts."
         @retry="load"
       />
-      <div v-else class="grid grid--3">
-        <RouterLink
-          v-for="post in posts"
-          :key="post.slug"
-          :to="`/blog/${post.slug}`"
-          class="post-card"
-        >
-          <span class="pill">{{ post.category_label }}</span>
-          <h3>{{ post.title }}</h3>
-          <p class="muted">{{ post.excerpt }}</p>
-          <span class="mono dim">{{ post.author_name }} · {{ post.read_time_minutes }} min</span>
-        </RouterLink>
-      </div>
+      <ul v-else class="ruled">
+        <PostRow v-for="post in posts" :key="post.slug" :post="post" />
+      </ul>
     </div>
   </section>
 
-  <!-- CTA -->
-  <section class="section cta">
-    <div class="container cta__inner">
-      <h2>Start an evaluation.</h2>
-      <p class="muted">One business-day reply. Conversations land with an engineer, not a sales rep.</p>
-      <RouterLink to="/contact" class="btn btn--primary">Talk to us</RouterLink>
-    </div>
-  </section>
+  <CtaBand
+    title="Start an evaluation."
+    text="One business-day reply. Conversations land with an engineer, not a sales rep."
+  />
 </template>
 
 <style scoped>
-/* ---------- Hero ---------- */
-.hero {
-  padding: var(--space-9) 0 var(--space-8);
-  position: relative;
-  overflow: hidden;
-}
-.hero__inner {
-  display: grid;
-  grid-template-columns: 1.15fr 1fr;
-  gap: var(--space-7);
-  align-items: center;
-}
-@media (max-width: 980px) {
-  .hero__inner { grid-template-columns: 1fr; }
-  .hero__visual { order: -1; max-width: 380px; margin: 0 auto; }
-}
-.hero__sub {
-  font-size: 1.15rem;
-  line-height: 1.8;
-  color: var(--color-text-muted);
-  max-width: 560px;
-  margin: var(--space-4) 0 var(--space-6);
-  letter-spacing: 0.01em;
-}
-
-.hero__sub strong {
-  color: var(--color-text);
-  font-weight: 600;
-}
-.hero__cta {
+.section-head--row {
   display: flex;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  margin-bottom: var(--space-6);
-  align-items: center;
-}
-
-.hero__proof {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.hero__visual svg {
-  width: 100%;
-  height: auto;
-  max-width: 480px;
-  filter: drop-shadow(0 10px 40px rgba(0, 229, 255, 0.15));
-}
-
-/* ---------- Values ---------- */
-.values-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  align-items: baseline;
+  justify-content: space-between;
   gap: var(--space-5);
+  margin-bottom: var(--space-6);
 }
-@media (max-width: 760px) { .values-grid { grid-template-columns: 1fr; } }
-.value {
-  border-left: 2px solid var(--color-accent);
-  padding: var(--space-2) var(--space-5);
+.section-head--row h2 { margin: 0; }
+.section-head--row a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
 }
-.value h3 { font-size: 1.4rem; margin-bottom: var(--space-2); }
-.value p { margin: 0; color: var(--color-text-muted); }
 
-/* ---------- Section heads ---------- */
-.section-head { margin-bottom: var(--space-6); max-width: 720px; }
-.section-head h2 { margin-bottom: var(--space-3); }
-.section-head__lead { font-size: 1.05rem; }
-
-/* ---------- Proof ---------- */
 .proof {
-  background: linear-gradient(180deg, transparent, var(--color-bg-soft), transparent);
-  border-top: 1px solid var(--color-border-soft);
-  border-bottom: 1px solid var(--color-border-soft);
-}
-.proof__inner {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: var(--space-7);
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--space-8);
   align-items: center;
 }
-@media (max-width: 860px) { .proof__inner { grid-template-columns: 1fr; } }
-.proof__stats {
+.proof p { margin-bottom: var(--space-5); }
+.proof__facts > div {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 72px 1fr;
+  align-items: baseline;
   gap: var(--space-4);
+  padding: var(--space-4) 0;
 }
-.proof__stats > div {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-5) var(--space-4);
-  text-align: center;
+.proof__facts dt { font-size: var(--text-xl); color: var(--color-text); }
+.proof__facts dd { margin: 0; color: var(--color-text-muted); }
+@media (max-width: 899.98px) {
+  .proof { grid-template-columns: 1fr; gap: var(--space-6); }
 }
-.proof__stats strong {
-  display: block;
-  font-size: 2rem;
-  color: var(--color-accent);
-  font-family: var(--font-mono);
-  margin-bottom: var(--space-1);
-}
-.proof__stats span { color: var(--color-text-dim); font-size: 0.85rem; }
-
-/* ---------- Blog tease ---------- */
-.post-card {
-  background: linear-gradient(180deg, var(--color-surface), var(--color-surface-2));
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  color: var(--color-text);
-  transition: border-color var(--transition), transform var(--transition);
-}
-.post-card:hover {
-  border-color: rgba(0, 229, 255, 0.4);
-  transform: translateY(-3px);
-  color: var(--color-text);
-}
-.post-card h3 { margin: 0; font-size: 1.2rem; }
-.post-card p { margin: 0; flex: 1; }
-
-/* ---------- Final CTA ---------- */
-.cta {
-  text-align: center;
-  background:
-    radial-gradient(600px 240px at 50% 50%, rgba(0, 229, 255, 0.12), transparent 70%);
-}
-.cta__inner { max-width: 640px; margin: 0 auto; }
-.cta h2 { margin-bottom: var(--space-3); }
-.cta p { margin-bottom: var(--space-5); }
 </style>

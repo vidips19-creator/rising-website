@@ -1,11 +1,18 @@
 <script setup>
 import HeroEarth from '../components/HeroEarth.vue'
+import HardwareAssembly from '@/components/HardwareAssembly.vue' // <-- Naya Hardware Assembly component import kiya
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
 import ProductCard from '@/components/ProductCard.vue'
 import LoadError from '@/components/LoadError.vue'
 import { useSeo } from '@/composables/useSeo'
+
+const values = [
+  { name: 'Fast', body: 'Parallel architectures, deterministic latency, throughput-per-watt that ships.' },
+  { name: 'Reliable', body: 'Verification-first design. Heritage you can audit, not heritage you have to take on faith.' },
+  { name: 'Robust', body: 'Built for orbits, factory floors, and defense supply chains — not a controlled bench.' },
+]
 
 const products = ref([])
 const posts = ref([])
@@ -30,17 +37,15 @@ useSeo(() => ({
   description: 'Space-grade compute IP cores for satellites, defence electronics, and robotics: AI inference, hardware cryptography, and SpaceWire/CAN communication blocks. Flight-proven, designed in India, licensed for your FPGA or ASIC.',
   canonical: '/',
 }))
-
-const values = [
-  { name: 'Fast', body: 'Parallel architectures, deterministic latency, throughput-per-watt that ships.' },
-  { name: 'Reliable', body: 'Verification-first design. Heritage you can audit, not heritage you have to take on faith.' },
-  { name: 'Robust', body: 'Built for orbits, factory floors, and defense supply chains — not a controlled bench.' },
-]
 </script>
 
 <template>
-    <HeroEarth />
-  
+  <!-- 1. Hero Earth Section -->
+  <HeroEarth />
+
+  <!-- 2. NEW: Scroll-Driven 3D Hardware Assembly Section -->
+  <HardwareAssembly />
+
   <!-- VALUES -->
   <section class="section section--tight">
     <div class="container">

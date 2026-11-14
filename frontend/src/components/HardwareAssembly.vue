@@ -9,6 +9,18 @@ const canvasHost = ref(null)
 const progress = ref(0)
 const temp = ref(34.2)
 const activeIndex = ref(0)
+const callouts = ref([])
+const showCallouts = ref(true)
+
+const calloutDefs = [
+  { key: 'shield', side: 'right', name: 'Rad-Tol Shielding', spec: 'Ta/Al laminate, 2.0 mm', from: 0.38, to: 0.55 },
+  { key: 'heat', side: 'right', name: 'Thermal Dissipation', spec: 'Machined aluminum fins', from: 0.38, to: 0.55 },
+  { key: 'fpga', side: 'right', name: 'Compute Core', spec: 'Rad-hard FPGA', from: 0.72, to: 0.88 },
+  { key: 'power', side: 'left', name: 'Power Management', spec: '3V3 / 1V0 regulators', from: 0.72, to: 0.88 },
+]
+const anchors = {}
+const _v = new THREE.Vector3()
+let io = null, running = false, isMobile = false, reduceMotion = false
 
 const stages = [
   { from: 0, to: 0.25, tag: 'Flight-ready architecture', title: 'Engineered for orbit.', body: 'Fully assembled flight board: compute, power and shielding in one stack.' },
@@ -145,11 +157,13 @@ function labelPlane(tex, w, d, y) {
 /* ---------------- scene ---------------- */
 
 function build() {
+  isMobile = window.matchMedia('(max-width: 860px)').matches
+  reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const w = canvasHost.value.clientWidth
   const h = canvasHost.value.clientHeight
 
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2))
   renderer.setSize(w, h)
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.05
@@ -168,7 +182,7 @@ function build() {
   const key = new THREE.DirectionalLight(0xffffff, 2.4)
   key.position.set(4, 10, 6)
   key.castShadow = true
-  key.shadow.mapSize.set(2048, 2048)
+  key.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048)
   key.shadow.camera.left = -8; key.shadow.camera.right = 8
   key.shadow.camera.top = 8; key.shadow.camera.bottom = -8
   key.shadow.camera.near = 1; key.shadow.camera.far = 30
@@ -223,7 +237,7 @@ function build() {
   const TOP = 0.08
 
   // SMD passives (instanced)
-  const N = 130
+  const N = isMobile ? 60 : 130
   const bodies = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.05, 0.06), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }), N)
   const capsA = new THREE.InstancedMesh(new THREE.BoxGeometry(0.022, 0.052, 0.062), mat.nickel, N)
   const capsB = new THREE.InstancedMesh(new THREE.BoxGeometry(0.022, 0.052, 0.062), mat.nickel, N)
@@ -331,6 +345,12 @@ function build() {
   root.add(shield)
   parts.shield = shield
 
+  const mk = (parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o }
+  anchors.shield = mk(shield, 1.7, 1.1, 0.4)
+  anchors.heat = mk(heat, 0.8, 0.92, 0.5)
+  anchors.fpga = mk(fpga, 0.55, 0.152, 0.55)
+  anchors.power = mk(power, -1.85, 0.11, 1.0)
+
   root.traverse((o) => {
     if (o.isMesh && !o.userData.noShadow) { o.castShadow = true; o.receiveShadow = true }
   })
@@ -350,9 +370,10 @@ function update(p) {
   power.position.y = 0.08 + core * 0.55
   board.position.y = -core * 0.2
 
-  root.rotation.y = -0.5 + p * 0.8 + Math.sin(t * 0.4) * 0.03
+  root.rotation.y = -0.5 + p * 0.8 + (reduceMotion ? 0 : Math.sin(t * 0.4) * 0.03)
 
-  const dist = 0.78 + lift * 0.22
+  const fit = clamp(1.25 / camera.aspect, 1, 2.2)
+  const dist = (0.78 + lift * 0.22) * fit
   camera.position.set(7.5 * dist, 5.2 * dist + lift * 0.8, 10.5 * dist)
   camera.lookAt(0, 0.5 + lift * 1.3, 0)
 }
@@ -368,10 +389,55 @@ function onScroll() {
   temp.value = +(34.2 + progress.value * 6).toFixed(1)
 }
 
+function updateCallouts() {
+  const W = canvasHost.value.clientWidth
+  const H = canvasHost.value.clientHeight
+  showCallouts.value = W >= 640
+  if (!showCallouts.value) return
+  const p = progress.value
+  const items = calloutDefs.map((d) => {
+    anchors[d.key].getWorldPosition(_v)
+    _v.project(camera)
+    const ax = (_v.x * 0.5 + 0.5) * W
+    const ay = (-_v.y * 0.5 + 0.5) * H
+    const right = d.side === 'right'
+    return {
+      d, ax, ay, right,
+      ex: right ? Math.min(ax + 30, W - 174) : Math.max(ax - 30, 174),
+      ey: clamp(ay - 30, 30, H - 40),
+      edge: right ? W - 4 : 4,
+      opacity: ease(seg(p, d.from, d.to)),
+    }
+  })
+  ;[true, false].forEach((side) => {
+    const g = items.filter((i) => i.right === side).sort((a, b) => a.ey - b.ey)
+    for (let i = 1; i < g.length; i++) if (g[i].ey - g[i - 1].ey < 56) g[i].ey = g[i - 1].ey + 56
+  })
+  if (items.every((i) => i.opacity === 0) && callouts.value.every((c) => c.opacity === 0)) return
+  callouts.value = items.map((i) => ({
+    key: i.d.key, name: i.d.name, spec: i.d.spec, opacity: i.opacity, right: i.right,
+    ax: i.ax, ay: i.ay, ey: i.ey, edge: i.edge,
+    points: `${i.ax},${i.ay} ${i.ex},${i.ey} ${i.edge},${i.ey}`,
+  }))
+}
+
 function loop() {
+  if (!running) return
   update(progress.value)
   renderer.render(scene, camera)
+  updateCallouts()
   raf = requestAnimationFrame(loop)
+}
+
+function start() {
+  if (running) return
+  running = true
+  loop()
+}
+
+function stop() {
+  running = false
+  cancelAnimationFrame(raf)
 }
 
 function resize() {
@@ -389,13 +455,15 @@ onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
   resizeObs = new ResizeObserver(resize)
   resizeObs.observe(canvasHost.value)
-  loop()
+  io = new IntersectionObserver(([e]) => (e.isIntersecting ? start() : stop()), { rootMargin: '100px' })
+  io.observe(wrap.value)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
   resizeObs && resizeObs.disconnect()
-  cancelAnimationFrame(raf)
+  io && io.disconnect()
+  stop()
   if (renderer) {
     renderer.dispose()
     renderer.domElement.remove()
@@ -421,7 +489,18 @@ onBeforeUnmount(() => {
         </dl>
       </div>
 
-      <div ref="canvasHost" class="hw__canvas"></div>
+      <div class="hw__stage">
+        <div ref="canvasHost" class="hw__canvas"></div>
+        <svg v-if="showCallouts" class="hw__callouts" aria-hidden="true">
+          <g v-for="c in callouts" :key="c.key" :opacity="c.opacity">
+            <circle :cx="c.ax" :cy="c.ay" r="9" class="halo" />
+            <circle :cx="c.ax" :cy="c.ay" r="3.5" class="dot" />
+            <polyline :points="c.points" class="line" />
+            <text :x="c.edge" :y="c.ey - 20" :text-anchor="c.right ? 'end' : 'start'" class="t1">{{ c.name }}</text>
+            <text :x="c.edge" :y="c.ey - 6" :text-anchor="c.right ? 'end' : 'start'" class="t2">{{ c.spec }}</text>
+          </g>
+        </svg>
+      </div>
     </div>
   </section>
 </template>
@@ -449,11 +528,22 @@ onBeforeUnmount(() => {
 .hw__hud dt { font-size: 0.72rem; color: #64748b; }
 .hw__hud dd { margin: 0.15rem 0 0; font-family: ui-monospace, Menlo, monospace; font-size: 0.9rem; }
 .hw__hud .ok { color: #34d399; }
-.hw__canvas { position: relative; z-index: 1; width: 100%; height: 100%; min-height: 360px; }
+.hw__stage { position: relative; width: 100%; height: 100%; min-height: 360px; }
+.hw__canvas { position: absolute; inset: 0; z-index: 1; }
+.hw__callouts { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; overflow: visible; }
+.hw__callouts .line { fill: none; stroke: #00e5ff; stroke-width: 1; stroke-opacity: 0.8; }
+.hw__callouts .dot { fill: #00e5ff; }
+.hw__callouts .halo { fill: none; stroke: #00e5ff; stroke-opacity: 0.35; }
+.hw__callouts .t1 { fill: #e6edf7; font: 600 12px ui-monospace, Menlo, monospace; }
+.hw__callouts .t2 { fill: #64748b; font: 11px ui-monospace, Menlo, monospace; }
 
 @media (max-width: 860px) {
-  .hw__sticky { grid-template-columns: 1fr; grid-template-rows: auto 1fr; align-items: start; padding-top: 5rem; }
-  .hw__canvas { min-height: 320px; }
+  .hw__sticky { grid-template-columns: 1fr; grid-template-rows: auto 1fr; align-items: start; gap: 0.5rem; padding-top: 4.5rem; }
+  .hw__text h2 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+  .hw__body { font-size: 0.9rem; line-height: 1.5; margin-bottom: 1rem; }
+  .hw__hud { grid-template-columns: repeat(4, auto); gap: 0.5rem 0.75rem; max-width: none; }
+  .hw__hud dd { font-size: 0.72rem; }
+  .hw__stage { min-height: 320px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hw { height: 250vh; }

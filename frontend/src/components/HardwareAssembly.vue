@@ -1,5 +1,6 @@
 <script setup>
-import { onMounted, onBeforeUnmount, ref } from 'vue'
+import { onMounted, onBeforeUnmount, ref, computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -11,6 +12,43 @@ const temp = ref(34.2)
 const activeIndex = ref(0)
 const callouts = ref([])
 const showCallouts = ref(true)
+const hoverKey = ref(null)
+const pinnedKey = ref(null)
+
+// NOTE: placeholder copy. Replace the specs with your real numbers.
+const partInfo = {
+  shield: {
+    kind: 'Radiation shield', name: 'Rad-tol shielding',
+    desc: 'Graded laminate plate that cuts the radiation dose reaching the electronics underneath.',
+    specs: { Material: 'Ta/Al laminate', Thickness: '2.0 mm', Role: 'Dose attenuation' },
+  },
+  heat: {
+    kind: 'Thermal', name: 'Heatsink and gap pad',
+    desc: 'Machined fins pull heat out of the FPGA lid through a compliant thermal pad.',
+    specs: { Material: 'Machined aluminum', Fins: '12', Interface: 'Gap pad on FPGA lid' },
+  },
+  fpga: {
+    kind: 'Compute', name: 'Space-grade compute core',
+    desc: 'The radiation-tolerant FPGA that hosts our AI inference, cryptography and SpaceWire/CAN IP cores.',
+    specs: { Hosts: 'AI, crypto, SpaceWire/CAN', Package: 'Ceramic, nickel lid', Status: 'Active' },
+  },
+  power: {
+    kind: 'Power', name: 'Power management',
+    desc: 'Regulators, inductors and tantalum capacitors that keep the rails clean for the compute core.',
+    specs: { Rails: '3V3 / 1V0', Regulators: '3', Storage: 'Tantalum caps' },
+  },
+  board: {
+    kind: 'Base board', name: 'Flight PCB',
+    desc: 'Multilayer base board carrying the SMD passives, status LEDs and the J1 header.',
+    specs: { Header: 'J1, 2 x 20 pin', Passives: 'SMD 0402 class', Revision: 'RC-FLT-01 Rev B' },
+  },
+}
+const shownKey = computed(() => hoverKey.value || pinnedKey.value)
+const activePart = computed(() => (shownKey.value ? partInfo[shownKey.value] : null))
+const isPinnedShown = computed(() => !!shownKey.value && shownKey.value === pinnedKey.value)
+const raycaster = new THREE.Raycaster()
+const ptr = new THREE.Vector2()
+let hoverBox = null
 
 const calloutDefs = [
   { key: 'shield', side: 'right', name: 'Rad-Tol Shielding', spec: 'Ta/Al laminate, 2.0 mm', from: 0.38, to: 0.55 },
@@ -351,6 +389,18 @@ function build() {
   anchors.fpga = mk(fpga, 0.55, 0.152, 0.55)
   anchors.power = mk(power, -1.85, 0.11, 1.0)
 
+  board.userData.part = 'board'
+  fpga.userData.part = 'fpga'
+  power.userData.part = 'power'
+  heat.userData.part = 'heat'
+  shield.userData.part = 'shield'
+  hoverBox = new THREE.Box3Helper(new THREE.Box3(), 0x00e5ff)
+  hoverBox.material.depthTest = false
+  hoverBox.material.transparent = true
+  hoverBox.renderOrder = 10
+  hoverBox.visible = false
+  scene.add(hoverBox)
+
   root.traverse((o) => {
     if (o.isMesh && !o.userData.noShadow) { o.castShadow = true; o.receiveShadow = true }
   })
@@ -389,6 +439,35 @@ function onScroll() {
   temp.value = +(34.2 + progress.value * 6).toFixed(1)
 }
 
+function pick(e) {
+  const rect = renderer.domElement.getBoundingClientRect()
+  ptr.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1)
+  raycaster.setFromCamera(ptr, camera)
+  const hits = raycaster.intersectObjects(parts.root.children, true)
+  for (const h of hits) {
+    let o = h.object
+    while (o && !o.userData.part) o = o.parent
+    if (o) return o.userData.part
+  }
+  return null
+}
+
+function onMove(e) {
+  const k = pick(e)
+  if (k !== hoverKey.value) hoverKey.value = k
+  renderer.domElement.style.cursor = k ? 'pointer' : ''
+}
+
+function onLeave() {
+  hoverKey.value = null
+  renderer.domElement.style.cursor = ''
+}
+
+function onClick(e) {
+  const k = pick(e)
+  pinnedKey.value = k && k !== pinnedKey.value ? k : null
+}
+
 function updateCallouts() {
   const W = canvasHost.value.clientWidth
   const H = canvasHost.value.clientHeight
@@ -424,6 +503,9 @@ function updateCallouts() {
 function loop() {
   if (!running) return
   update(progress.value)
+  const hk = shownKey.value
+  hoverBox.visible = !!hk
+  if (hk) hoverBox.box.setFromObject(parts[hk])
   renderer.render(scene, camera)
   updateCallouts()
   raf = requestAnimationFrame(loop)
@@ -452,6 +534,10 @@ function resize() {
 onMounted(() => {
   build()
   onScroll()
+  const el = renderer.domElement
+  el.addEventListener('pointermove', onMove)
+  el.addEventListener('pointerleave', onLeave)
+  el.addEventListener('click', onClick)
   window.addEventListener('scroll', onScroll, { passive: true })
   resizeObs = new ResizeObserver(resize)
   resizeObs.observe(canvasHost.value)
@@ -487,6 +573,7 @@ onBeforeUnmount(() => {
           <div><dt>FPGA</dt><dd class="ok">Active</dd></div>
           <div><dt>Assembly</dt><dd>{{ Math.round(progress * 100) }}% exploded</dd></div>
         </dl>
+        <p class="hw__hint">Hover or tap a part on the board for details.</p>
       </div>
 
       <div class="hw__stage">
@@ -500,6 +587,18 @@ onBeforeUnmount(() => {
             <text :x="c.edge" :y="c.ey - 6" :text-anchor="c.right ? 'end' : 'start'" class="t2">{{ c.spec }}</text>
           </g>
         </svg>
+
+        <aside v-if="activePart" class="hw__card">
+          <button v-if="isPinnedShown" class="hw__card-x" aria-label="Close" @click="pinnedKey = null">×</button>
+          <p class="hw__card-kind">{{ activePart.kind }}</p>
+          <h3>{{ activePart.name }}</h3>
+          <p class="hw__card-desc">{{ activePart.desc }}</p>
+          <dl>
+            <div v-for="(val, key) in activePart.specs" :key="key"><dt>{{ key }}</dt><dd>{{ val }}</dd></div>
+          </dl>
+          <RouterLink v-if="isPinnedShown" to="/contact" class="hw__card-link">Discuss this block →</RouterLink>
+          <p v-else class="hw__card-hint">Click the part to pin this card</p>
+        </aside>
       </div>
     </div>
   </section>
@@ -530,6 +629,24 @@ onBeforeUnmount(() => {
 .hw__hud .ok { color: #34d399; }
 .hw__stage { position: relative; width: 100%; height: 100%; min-height: 360px; }
 .hw__canvas { position: absolute; inset: 0; z-index: 1; }
+.hw__canvas :deep(canvas) { display: block; touch-action: pan-y; }
+.hw__hint { margin: 1.5rem 0 0; font-size: 0.8rem; color: #64748b; }
+.hw__card {
+  position: absolute; top: 12px; left: 12px; z-index: 3; width: 270px;
+  padding: 14px 16px; color: #e6edf7;
+  background: rgba(8, 14, 28, 0.82); backdrop-filter: blur(10px);
+  border: 1px solid rgba(0, 229, 255, 0.35); border-radius: 6px;
+}
+.hw__card-kind { margin: 0 0 4px; font-size: 0.72rem; color: #00e5ff; }
+.hw__card h3 { margin: 0 0 6px; font-size: 1.05rem; }
+.hw__card-desc { margin: 0 0 10px; font-size: 0.82rem; line-height: 1.5; color: #94a3b8; }
+.hw__card dl { margin: 0 0 10px; display: grid; gap: 4px; }
+.hw__card dl div { display: flex; justify-content: space-between; gap: 12px; font-size: 0.78rem; border-top: 1px solid rgba(148, 163, 184, 0.15); padding-top: 4px; }
+.hw__card dt { color: #64748b; }
+.hw__card dd { margin: 0; font-family: ui-monospace, Menlo, monospace; text-align: right; }
+.hw__card-link { font-size: 0.82rem; color: #00e5ff; }
+.hw__card-hint { margin: 0; font-size: 0.72rem; color: #64748b; }
+.hw__card-x { position: absolute; top: 6px; right: 8px; background: none; border: 0; color: #94a3b8; font-size: 1.2rem; cursor: pointer; line-height: 1; }
 .hw__callouts { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; overflow: visible; }
 .hw__callouts .line { fill: none; stroke: #00e5ff; stroke-width: 1; stroke-opacity: 0.8; }
 .hw__callouts .dot { fill: #00e5ff; }
@@ -544,6 +661,8 @@ onBeforeUnmount(() => {
   .hw__hud { grid-template-columns: repeat(4, auto); gap: 0.5rem 0.75rem; max-width: none; }
   .hw__hud dd { font-size: 0.72rem; }
   .hw__stage { min-height: 320px; }
+  .hw__hint { margin-top: 0.75rem; }
+  .hw__card { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hw { height: 250vh; }

@@ -275,4 +275,95 @@ useSeo(() => ({
 .cta__inner { max-width: 640px; margin: 0 auto; }
 .cta h2 { margin-bottom: var(--space-3); }
 .cta p { margin-bottom: var(--space-5); }
+
+/* ================================================================
+   SPACE THEME ADDITIONS
+   ================================================================ */
+
+/* grid + fade behind every section, content stays above it */
+.section { position: relative; isolation: isolate; }
+.section > .container { position: relative; z-index: 1; }
+
+.section::before {
+  content: '';
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(0, 229, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 229, 255, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 30%, transparent 100%);
+}
+
+/* hairline at the top of each section, brightest in the middle */
+.section::after {
+  content: '';
+  position: absolute; top: 0; left: 10%; right: 10%; height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(0, 229, 255, 0.45), transparent);
+}
+
+/* eyebrow gets a short rule in front, like a coordinate tick */
+.eyebrow { display: inline-flex; align-items: center; gap: 0.6rem; }
+.eyebrow::before {
+  content: '';
+  width: 18px; height: 1px;
+  background: var(--color-accent, #00e5ff);
+}
+
+/* values: faint accent wash and a crosshair on the corner */
+.value {
+  position: relative;
+  background: linear-gradient(90deg, rgba(0, 229, 255, 0.06), transparent 70%);
+}
+.value::before {
+  content: '+';
+  position: absolute; top: -0.7rem; left: -0.5rem;
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 0.9rem; line-height: 1;
+  color: var(--color-accent, #00e5ff);
+}
+
+/* proof stats: glass panels with corner brackets */
+.proof__stats > div {
+  position: relative;
+  background: rgba(8, 14, 28, 0.6);
+  backdrop-filter: blur(6px);
+  border-color: rgba(0, 229, 255, 0.18);
+}
+.proof__stats > div::before,
+.proof__stats > div::after {
+  content: '';
+  position: absolute; width: 10px; height: 10px;
+  border: 0 solid var(--color-accent, #00e5ff);
+}
+.proof__stats > div::before { top: -1px; left: -1px; border-top-width: 1px; border-left-width: 1px; }
+.proof__stats > div::after { bottom: -1px; right: -1px; border-bottom-width: 1px; border-right-width: 1px; }
+
+/* blog cards: top glow line, lit edge on hover */
+.post-card {
+  position: relative; overflow: hidden;
+  background: linear-gradient(180deg, rgba(10, 18, 34, 0.9), rgba(5, 10, 22, 0.9));
+  border-color: rgba(0, 229, 255, 0.14);
+}
+.post-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0, 229, 255, 0.5), transparent);
+  opacity: 0.5;
+  transition: opacity var(--transition, 0.2s ease);
+}
+.post-card:hover::before { opacity: 1; }
+.post-card:hover {
+  box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.25), 0 12px 40px -12px rgba(0, 229, 255, 0.25);
+}
+
+/* final CTA: framed like a control panel */
+.cta__inner {
+  padding: var(--space-6, 2.5rem) var(--space-5, 1.5rem);
+  border: 1px solid rgba(0, 229, 255, 0.2);
+  border-radius: 4px;
+  background: rgba(5, 10, 22, 0.55);
+  backdrop-filter: blur(6px);
+}
 </style>

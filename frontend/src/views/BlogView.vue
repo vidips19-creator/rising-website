@@ -1,9 +1,9 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
 import SectionHero from '@/components/SectionHero.vue'
 import LoadError from '@/components/LoadError.vue'
+import PostRow from '@/components/PostRow.vue'
 import { useSeo, SITE_URL } from '@/composables/useSeo'
 
 const posts = ref([])
@@ -49,56 +49,40 @@ const filtered = computed(() =>
     ? posts.value
     : posts.value.filter(p => p.category === activeCategory.value)
 )
-
-function fmtDate(iso) {
-  try { return new Date(iso).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' }) }
-  catch { return iso }
-}
 </script>
 
 <template>
   <SectionHero
-    eyebrow="Insights"
     title="Notes from the lab."
-    subtitle="Engineering notes, architecture choices, and the occasional founder essay. Written by the team — not a content desk."
+    subtitle="Engineering notes, architecture choices, and the occasional founder essay. Written by the team, not a content desk."
   />
 
-  <section class="section">
+  <section class="section section--tight">
     <div class="container">
-      <div class="filters" v-if="categories.length > 1">
+      <div class="filters" v-if="categories.length > 2" role="group" aria-label="Filter by topic">
         <button
           v-for="c in categories"
           :key="c.value"
+          type="button"
           class="filter"
           :class="{ 'filter--active': activeCategory === c.value }"
+          :aria-pressed="activeCategory === c.value"
           @click="activeCategory = c.value"
         >
           {{ c.label }}
         </button>
       </div>
 
-      <div v-if="loading" class="dim mono">Loading…</div>
+      <p v-if="loading" class="status">Loading posts…</p>
       <LoadError
         v-else-if="error"
-        message="We couldn't load the insights feed just now."
+        message="We couldn't load the insights feed."
         @retry="load"
       />
-      <div v-else class="grid grid--2 posts">
-        <RouterLink
-          v-for="post in filtered"
-          :key="post.slug"
-          :to="`/blog/${post.slug}`"
-          class="post"
-        >
-          <div class="post__head">
-            <span class="pill">{{ post.category_label }}</span>
-            <span class="dim mono">{{ post.read_time_minutes }} min</span>
-          </div>
-          <h3>{{ post.title }}</h3>
-          <p class="muted">{{ post.excerpt }}</p>
-          <span class="dim mono">{{ post.author_name }} · {{ fmtDate(post.published_at) }}</span>
-        </RouterLink>
-      </div>
+      <p v-else-if="!posts.length" class="status">Nothing published yet. The first notes are on their way.</p>
+      <ul v-else class="ruled">
+        <PostRow v-for="post in filtered" :key="post.slug" :post="post" />
+      </ul>
     </div>
   </section>
 </template>
@@ -111,41 +95,22 @@ function fmtDate(iso) {
   margin-bottom: var(--space-6);
 }
 .filter {
+  min-height: 44px;
+  padding: 0 var(--space-4);
   background: transparent;
   border: 1px solid var(--color-border);
   color: var(--color-text-muted);
-  border-radius: 999px;
-  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius-md);
   font-family: var(--font-sans);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: border-color var(--transition-fast), color var(--transition-fast), background-color var(--transition-fast);
 }
-.filter:hover { border-color: var(--color-accent); color: var(--color-accent); }
+.filter:hover { border-color: var(--color-accent); color: var(--color-text); }
 .filter--active {
-  background: var(--color-accent-soft);
+  background: var(--color-surface);
   border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-
-.posts { gap: var(--space-5); }
-.post {
-  background: linear-gradient(180deg, var(--color-surface), var(--color-surface-2));
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  color: var(--color-text);
-  transition: border-color var(--transition), transform var(--transition);
-}
-.post:hover {
-  border-color: rgba(0, 229, 255, 0.4);
-  transform: translateY(-3px);
   color: var(--color-text);
 }
-.post__head { display: flex; justify-content: space-between; align-items: center; }
-.post h3 { margin: 0; font-size: 1.3rem; }
-.post p { margin: 0; flex: 1; }
 </style>

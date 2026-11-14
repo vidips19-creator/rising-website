@@ -16,7 +16,7 @@ async function subscribe() {
     email.value = ''
   } catch (err) {
     status.value = 'error'
-    message.value = 'Something went wrong. Try again in a moment.'
+    message.value = "We couldn't subscribe you. Try again in a moment."
   }
 }
 
@@ -31,33 +31,33 @@ const year = new Date().getFullYear()
           <img src="/logo-mark.png" alt="" class="brand-line__logo" width="46" height="28" />
           <strong>RisingCompute</strong>
         </div>
-        <p class="footer__tagline">Accelerating the compute — IP cores for AI, space, and robotics.</p>
-        <p class="footer__incub mono">awaiting Incubation at STIIC · IIST</p>
+        <p>Accelerating the compute. IP cores for AI, space, and robotics.</p>
+        <p class="meta">Awaiting incubation at STIIC, IIST.</p>
       </div>
 
-      <div>
-        <h4>Company</h4>
+      <nav aria-label="Company">
+        <h2>Company</h2>
         <ul>
           <li><RouterLink to="/about">About</RouterLink></li>
           <li><RouterLink to="/careers">Careers</RouterLink></li>
           <li><RouterLink to="/blog">Insights</RouterLink></li>
           <li><RouterLink to="/contact">Contact</RouterLink></li>
         </ul>
-      </div>
+      </nav>
 
-      <div>
-        <h4>Products</h4>
+      <nav aria-label="Products">
+        <h2>Products</h2>
         <ul>
           <li><RouterLink to="/products/ai-inference-ip">AI Inference IP</RouterLink></li>
           <li><RouterLink to="/products/cybersecurity-ip">Cybersecurity IP</RouterLink></li>
           <li><RouterLink to="/products/communication-ip">Communication IP</RouterLink></li>
           <li><RouterLink to="/technology">Technology</RouterLink></li>
         </ul>
-      </div>
+      </nav>
 
       <div class="footer__news">
-        <h4>Newsletter</h4>
-        <p class="dim">Quarterly technical updates. No spam.</p>
+        <h2>Newsletter</h2>
+        <p class="meta">Quarterly technical updates. No spam.</p>
         <form class="footer__sub" @submit.prevent="subscribe">
           <input
             v-model="email"
@@ -65,46 +65,45 @@ const year = new Date().getFullYear()
             required
             placeholder="you@company.com"
             aria-label="Email address"
+            autocomplete="email"
           />
           <button type="submit" class="btn btn--primary" :disabled="status === 'loading'">
-            {{ status === 'loading' ? '…' : 'Subscribe' }}
+            {{ status === 'loading' ? 'Subscribing…' : 'Subscribe' }}
           </button>
         </form>
-        <p v-if="status === 'success'" class="footer__msg footer__msg--ok">{{ message }}</p>
-        <p v-if="status === 'error'" class="footer__msg footer__msg--err">{{ message }}</p>
+        <p v-if="status === 'success'" class="footer__msg footer__msg--ok" role="status">{{ message }}</p>
+        <p v-if="status === 'error'" class="footer__msg footer__msg--err" role="alert">{{ message }}</p>
       </div>
     </div>
 
-    <div class="container footer__bottom">
-      <p class="dim">© {{ year }} RisingCompute Pvt Ltd · Surat, Gujarat, India</p>
-      <p class="dim">
-        <RouterLink to="/contact">Privacy</RouterLink> ·
-        <RouterLink to="/contact">Terms</RouterLink> ·
+    <div class="container">
+      <div class="footer__bottom">
+      <p>© {{ year }} RisingCompute Pvt Ltd, Surat, Gujarat, India</p>
+      <p class="footer__legal">
+        <RouterLink to="/contact">Privacy</RouterLink>
+        <RouterLink to="/contact">Terms</RouterLink>
         <a href="mailto:contact@risingcompute.in">contact@risingcompute.in</a>
       </p>
+      </div>
     </div>
   </footer>
 </template>
 
 <style scoped>
 .footer {
-  border-top: 1px solid var(--color-border-soft);
+  border-top: 1px solid var(--color-border);
   padding: var(--space-8) 0 var(--space-5);
-  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.25));
-  margin-top: var(--space-9);
 }
 
 .footer__grid {
   display: grid;
-  grid-template-columns: 1.6fr 1fr 1fr 1.4fr;
+  grid-template-columns: 1.6fr 1fr 1fr 1.6fr;
   gap: var(--space-7);
   margin-bottom: var(--space-7);
 }
-@media (max-width: 900px) {
-  .footer__grid { grid-template-columns: 1fr 1fr; }
-}
-@media (max-width: 540px) {
-  .footer__grid { grid-template-columns: 1fr; }
+@media (max-width: 899.98px) {
+  .footer__grid { grid-template-columns: 1fr 1fr; gap: var(--space-6); }
+  .footer__brand, .footer__news { grid-column: 1 / -1; }
 }
 
 .brand-line {
@@ -113,53 +112,56 @@ const year = new Date().getFullYear()
   gap: var(--space-3);
   margin-bottom: var(--space-3);
   color: var(--color-text);
+  font-size: var(--text-md);
 }
 .brand-line__logo { height: 28px; width: auto; display: block; }
-.footer__tagline { color: var(--color-text-muted); max-width: 280px; }
-.footer__incub { color: var(--color-text-dim); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.footer__brand p { max-width: 32ch; margin-bottom: var(--space-2); }
 
-.footer h4 {
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+.footer h2 {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
   color: var(--color-text-dim);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-2);
 }
 .footer ul {
   list-style: none;
   padding: 0;
   margin: 0;
-  display: grid;
-  gap: var(--space-2);
 }
 .footer ul a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--color-text-muted);
-  font-size: 0.92rem;
 }
 .footer ul a:hover { color: var(--color-accent); }
 
+.footer__news .meta { margin-bottom: var(--space-3); }
 .footer__sub {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
-  margin-top: var(--space-3);
 }
 .footer__sub input {
-  flex: 1;
+  flex: 1 1 180px;
+  min-width: 0;
+  min-height: 44px;
   background: var(--color-bg-soft);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  padding: 0.7rem 0.9rem;
+  padding: 0 var(--space-4);
   font-family: var(--font-sans);
   color: var(--color-text);
-  font-size: 0.9rem;
+  font-size: var(--text-base);
 }
+.footer__sub input::placeholder { color: var(--color-text-dim); }
 .footer__sub input:focus {
   outline: none;
   border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
 }
-.footer__sub button { padding: 0.7rem 1rem; font-size: 0.9rem; }
-.footer__msg { font-size: 0.85rem; margin-top: var(--space-2); }
+.footer__msg { font-size: var(--text-sm); margin: var(--space-2) 0 0; }
 .footer__msg--ok { color: var(--color-success); }
 .footer__msg--err { color: var(--color-error); }
 
@@ -167,13 +169,19 @@ const year = new Date().getFullYear()
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding-top: var(--space-5);
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  padding-top: var(--space-4);
   border-top: 1px solid var(--color-border-soft);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
-@media (max-width: 640px) {
-  .footer__bottom { flex-direction: column; gap: var(--space-2); }
+.footer__bottom p { margin: 0; color: var(--color-text-dim); max-width: none; }
+.footer__legal { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
+.footer__legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-text-muted);
 }
-.footer__bottom a { color: var(--color-text-muted); }
-.footer__bottom a:hover { color: var(--color-accent); }
+.footer__legal a:hover { color: var(--color-accent); }
 </style>

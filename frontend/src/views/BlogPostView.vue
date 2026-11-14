@@ -72,82 +72,87 @@ function fmtDate(iso) {
 </script>
 
 <template>
-  <div v-if="loading" class="container section dim mono">Loading…</div>
+  <div v-if="loading" class="container section"><p class="status">Loading this post…</p></div>
 
   <div v-else-if="error" class="container section">
-    <LoadError message="We couldn't load this post just now." @retry="load(route.params.slug)" />
+    <LoadError message="We couldn't load this post." @retry="load(route.params.slug)" />
   </div>
 
-  <section v-else-if="notFound" class="section text-center">
+  <section v-else-if="notFound" class="section">
     <div class="container">
-      <h1>Post not found.</h1>
-      <RouterLink to="/blog" class="btn btn--ghost">Back to insights</RouterLink>
+      <h1>We don't have a post at this address.</h1>
+      <p>It may have been renamed. Every published note is listed under Insights.</p>
+      <RouterLink to="/blog" class="btn btn--ghost">See all insights</RouterLink>
     </div>
   </section>
 
   <article v-else class="post-page">
     <header class="post-page__head">
-      <div class="container">
-        <RouterLink to="/blog" class="back-link">← All insights</RouterLink>
-        <span class="pill">{{ post.category_label }}</span>
+      <div class="container post-page__col">
+        <RouterLink to="/blog" class="link-back"><span aria-hidden="true">←&nbsp;</span>All insights</RouterLink>
+        <p class="meta post-page__cat">{{ post.category_label }}</p>
         <h1>{{ post.title }}</h1>
-        <p class="dim mono post-page__meta">
-          {{ post.author_name }} · {{ fmtDate(post.published_at) }} · {{ post.read_time_minutes }} min read
+        <p class="meta post-page__meta">
+          <span>{{ post.author_name }}</span>
+          <time :datetime="post.published_at">{{ fmtDate(post.published_at) }}</time>
+          <span>{{ post.read_time_minutes }} min read</span>
         </p>
       </div>
     </header>
 
-    <div class="container post-page__body">
+    <div class="container post-page__col post-page__body">
       <p class="post-page__excerpt">{{ post.excerpt }}</p>
-      <!-- Body is markdown-ish; for v1 we render as preformatted text with double-newline paragraphing -->
-      <div class="prose" v-for="(para, idx) in post.body.split(/\n\n+/)" :key="idx">
-        <h2 v-if="para.startsWith('## ')">{{ para.replace(/^##\s*/, '') }}</h2>
-        <p v-else>{{ para }}</p>
+      <!-- Body is markdown-ish; for v1 we render double-newline paragraphs and "## " headings -->
+      <div class="prose">
+        <template v-for="(para, idx) in post.body.split(/\n\n+/)" :key="idx">
+          <h2 v-if="para.startsWith('## ')">{{ para.replace(/^##\s*/, '') }}</h2>
+          <p v-else>{{ para }}</p>
+        </template>
       </div>
     </div>
 
-    <div class="container post-page__footer">
-      <RouterLink to="/blog" class="btn btn--ghost">← More insights</RouterLink>
-      <RouterLink to="/contact" class="btn btn--primary">Talk to us</RouterLink>
+    <div class="container post-page__col">
+      <div class="post-page__footer">
+        <RouterLink to="/blog" class="btn btn--ghost">More insights</RouterLink>
+        <RouterLink to="/contact" class="btn btn--primary">Talk to us</RouterLink>
+      </div>
     </div>
   </article>
 </template>
 
 <style scoped>
-.back-link { color: var(--color-text-dim); font-size: 0.9rem; }
-.back-link:hover { color: var(--color-accent); }
+/* One reading column, shared by the header, body and footer. */
+.post-page__col > * { max-width: 760px; }
 
 .post-page__head {
-  padding: var(--space-8) 0 var(--space-5);
+  padding: var(--space-7) 0 var(--space-7);
   border-bottom: 1px solid var(--color-border-soft);
-  background: radial-gradient(800px 360px at 90% 0%, rgba(0, 229, 255, 0.08), transparent 60%);
 }
-.post-page__head h1 { margin-top: var(--space-3); max-width: 820px; }
-.post-page__meta { margin-top: var(--space-2); }
+.post-page__cat { margin: var(--space-5) 0 var(--space-2); }
+.post-page__head h1 { margin: 0; }
+.post-page__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+  margin: var(--space-5) 0 0;
+}
 
-.post-page__body {
-  max-width: 760px;
-  padding: var(--space-7) var(--space-5);
-}
+.post-page__body { padding-top: var(--space-7); padding-bottom: var(--space-7); }
 .post-page__excerpt {
-  font-size: 1.2rem;
+  font-size: var(--text-lg);
+  line-height: 1.5;
   color: var(--color-text);
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-4);
   margin-bottom: var(--space-6);
 }
-.prose h2 { margin-top: var(--space-6); }
-.prose p { font-size: 1.05rem; }
+.prose h2 { font-size: var(--text-xl); margin: var(--space-7) 0 var(--space-3); }
+.prose p { font-size: var(--text-md); line-height: 1.6; }
 
 .post-page__footer {
-  max-width: 760px;
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: var(--space-5);
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-6) 0 var(--space-8);
   border-top: 1px solid var(--color-border-soft);
-  margin-top: var(--space-6);
-  gap: var(--space-4);
 }
-@media (max-width: 540px) { .post-page__footer { flex-direction: column-reverse; } }
 </style>

@@ -40,42 +40,40 @@ useSeo(() => ({
 
 <template>
   <SectionHero
-    eyebrow="Products"
     title="IP cores for AI, space, and robotics."
     subtitle="Three production-bound blocks. Quote-based licensing. Datasheets and evaluation kits on request."
   />
 
-  <section class="section">
+  <section class="section section--tight">
     <div class="container">
-      <div v-if="loading" class="dim mono">Loading…</div>
+      <p v-if="loading" class="status">Loading the catalogue…</p>
       <LoadError
         v-else-if="error"
-        message="We couldn't load the IP catalogue just now."
+        message="We couldn't load the IP catalogue."
         @retry="load"
       />
-      <div v-else class="grid grid--3">
+      <ul v-else class="ruled">
         <ProductCard v-for="p in products" :key="p.slug" :product="p" />
-      </div>
+      </ul>
 
-      <div class="cta-inline">
-        <p class="muted">Looking for a custom block or full ASIC service?</p>
-        <RouterLink to="/contact" class="btn btn--ghost">Start a conversation →</RouterLink>
+      <div class="custom">
+        <p>Looking for a custom block or a full ASIC service?</p>
+        <RouterLink :to="{ path: '/contact', query: { interest: 'custom-asic' } }" class="btn btn--ghost">
+          Ask about custom work
+        </RouterLink>
       </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.cta-inline {
+.custom {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-4);
   margin-top: var(--space-7);
-  padding: var(--space-5);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-lg);
 }
-@media (max-width: 640px) { .cta-inline { flex-direction: column; align-items: flex-start; } }
-.cta-inline p { margin: 0; }
+.custom p { margin: 0; font-size: var(--text-md); }
 </style>

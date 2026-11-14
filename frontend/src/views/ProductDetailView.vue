@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { api } from '@/api/client'
 import LoadError from '@/components/LoadError.vue'
+import CtaBand from '@/components/CtaBand.vue'
 import { useSeo, SITE_URL } from '@/composables/useSeo'
 
 const route = useRoute()
@@ -75,17 +76,17 @@ const contactInterest = computed(() => interestMap[product.value?.category] || '
 </script>
 
 <template>
-  <div v-if="loading" class="container section dim mono">Loading…</div>
+  <div v-if="loading" class="container section"><p class="status">Loading this core…</p></div>
 
   <div v-else-if="error" class="container section">
-    <LoadError message="We couldn't load this product just now." @retry="load(route.params.slug)" />
+    <LoadError message="We couldn't load this product." @retry="load(route.params.slug)" />
   </div>
 
-  <section v-else-if="notFound" class="section text-center">
+  <section v-else-if="notFound" class="section">
     <div class="container">
-      <h1>Product not found.</h1>
-      <p class="muted">It may have moved, or never existed.</p>
-      <RouterLink to="/products" class="btn btn--ghost">Back to products</RouterLink>
+      <h1>We don't have a product at this address.</h1>
+      <p>It may have been renamed. The full catalogue lists every core we license.</p>
+      <RouterLink to="/products" class="btn btn--ghost">See all products</RouterLink>
     </div>
   </section>
 
@@ -93,184 +94,129 @@ const contactInterest = computed(() => interestMap[product.value?.category] || '
     <!-- HERO -->
     <section class="product-hero">
       <div class="container">
-        <RouterLink to="/products" class="back-link">← All products</RouterLink>
-        <span class="pill">{{ product.category_label }}</span>
+        <RouterLink to="/products" class="link-back"><span aria-hidden="true">←&nbsp;</span>All products</RouterLink>
+        <p class="meta product-hero__cat">{{ product.category_label }}</p>
         <h1>{{ product.name }}</h1>
         <p class="product-hero__tagline">{{ product.tagline }}</p>
         <div class="product-hero__cta">
           <RouterLink :to="{ path: '/contact', query: { interest: contactInterest } }" class="btn btn--primary">
             {{ product.primary_cta_label }}
           </RouterLink>
-          <RouterLink to="/contact" class="btn btn--ghost">Request datasheet →</RouterLink>
+          <RouterLink :to="{ path: '/contact', query: { interest: contactInterest } }" class="btn btn--ghost">
+            Request datasheet
+          </RouterLink>
         </div>
       </div>
     </section>
 
     <!-- OVERVIEW + BENEFITS -->
-    <section class="section">
-      <div class="container product-grid">
-        <div class="product-grid__copy">
-          <span class="eyebrow">Overview</span>
-          <p class="product-grid__lead">{{ product.summary }}</p>
+    <section class="section section--tight">
+      <div class="container overview">
+        <div>
+          <p class="overview__lead">{{ product.summary }}</p>
           <p>{{ product.description }}</p>
         </div>
 
-        <aside class="product-grid__side">
-          <h3 class="aside-h">Benefits</h3>
-          <ul class="check-list">
-            <li v-for="b in product.benefits" :key="b">
-              <span class="check">✓</span><span>{{ b }}</span>
-            </li>
+        <aside class="panel" v-if="product.benefits?.length">
+          <h2 class="overview__h">Benefits</h2>
+          <ul class="ruled benefits">
+            <li v-for="b in product.benefits" :key="b">{{ b }}</li>
           </ul>
         </aside>
       </div>
     </section>
 
     <!-- FEATURES -->
-    <section class="section section--tight features-section" v-if="product.features?.length">
-      <div class="container">
-        <span class="eyebrow">What's included</span>
-        <h2>Features</h2>
-        <div class="grid grid--3 features">
-          <div v-for="f in product.features" :key="f" class="feature">
-            <span class="feature__dot mono">+</span>
-            <p>{{ f }}</p>
-          </div>
-        </div>
+    <section class="section section--tight section--ruled" v-if="product.features?.length">
+      <div class="container split">
+        <h2>What's included</h2>
+        <ul class="ruled features">
+          <li v-for="f in product.features" :key="f">{{ f }}</li>
+        </ul>
       </div>
     </section>
 
     <!-- SPECS -->
-    <section class="section" v-if="product.spec_table?.length">
-      <div class="container">
-        <span class="eyebrow">Spec sheet</span>
-        <h2>At a glance</h2>
-        <div class="specs">
-          <div v-for="row in product.spec_table" :key="row.label" class="spec-row">
-            <span class="spec-row__label mono">{{ row.label }}</span>
-            <span class="spec-row__value">{{ row.value }}</span>
-          </div>
+    <section class="section section--tight section--ruled" v-if="product.spec_table?.length">
+      <div class="container split">
+        <h2>Specifications</h2>
+        <div>
+          <dl class="specs">
+            <div v-for="row in product.spec_table" :key="row.label" class="spec-row">
+              <dt>{{ row.label }}</dt>
+              <dd class="mono">{{ row.value }}</dd>
+            </div>
+          </dl>
+          <p class="meta spec-note">
+            Full numbers, gate counts, and target-node performance are disclosed under NDA.
+          </p>
         </div>
-        <p class="dim mono spec-note">
-          Full numbers, gate counts, and target-node performance disclosed under NDA.
-        </p>
       </div>
     </section>
 
-    <!-- CTA -->
-    <section class="section cta">
-      <div class="container cta__inner">
-        <h2>Evaluate {{ product.name }}.</h2>
-        <p class="muted">Get a datasheet, a reference design, and a 30-minute architect call.</p>
-        <RouterLink :to="{ path: '/contact', query: { interest: contactInterest } }" class="btn btn--primary">
-          {{ product.primary_cta_label }}
-        </RouterLink>
-      </div>
-    </section>
+    <CtaBand
+      :title="`Evaluate the ${product.name}.`"
+      text="Get a datasheet, a reference design, and a 30-minute architect call."
+      :to="{ path: '/contact', query: { interest: contactInterest } }"
+      :label="product.primary_cta_label"
+    />
   </template>
 </template>
 
 <style scoped>
-.back-link {
-  display: inline-block;
-  color: var(--color-text-dim);
-  font-size: 0.9rem;
-  margin-bottom: var(--space-4);
-}
-.back-link:hover { color: var(--color-accent); }
-
 .product-hero {
-  padding: var(--space-8) 0 var(--space-6);
+  padding: var(--space-7) 0 var(--space-8);
   border-bottom: 1px solid var(--color-border-soft);
-  background: radial-gradient(800px 360px at 90% 0%, rgba(0, 229, 255, 0.08), transparent 60%);
 }
-.product-hero h1 { margin-top: var(--space-3); }
-.product-hero__tagline { color: var(--color-accent); font-size: 1.2rem; max-width: 720px; }
-.product-hero__cta { display: flex; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-5); }
+.product-hero__cat { margin: var(--space-5) 0 var(--space-2); }
+.product-hero h1 { margin: 0; }
+.product-hero__tagline {
+  color: var(--color-text);
+  font-size: var(--text-lg);
+  line-height: 1.4;
+  max-width: 44ch;
+  margin: var(--space-4) 0 0;
+}
+.product-hero__cta { display: flex; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-6); }
 
-.product-grid {
+.overview {
   display: grid;
-  grid-template-columns: 1.6fr 1fr;
-  gap: var(--space-7);
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: start;
 }
-@media (max-width: 900px) { .product-grid { grid-template-columns: 1fr; } }
-.product-grid__lead { font-size: 1.15rem; color: var(--color-text); }
-.product-grid__side {
-  background: linear-gradient(180deg, var(--color-surface), var(--color-surface-2));
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-5);
-  position: sticky;
-  top: calc(var(--nav-height) + var(--space-4));
-}
-.aside-h {
-  font-size: 0.8rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-text-dim);
-  margin-bottom: var(--space-3);
-}
-.check-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: var(--space-3);
-}
-.check-list li {
-  display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
+.overview__lead { font-size: var(--text-lg); line-height: 1.5; color: var(--color-text); }
+.overview__h { font-size: var(--text-md); letter-spacing: -0.01em; margin-bottom: var(--space-4); }
+.benefits li, .features li {
+  padding: var(--space-3) 0;
   color: var(--color-text-muted);
 }
-.check {
-  color: var(--color-accent);
-  font-weight: 600;
+.benefits { border-top-color: var(--color-border); }
+.benefits li:last-child { border-bottom: 0; padding-bottom: 0; }
+.features li { color: var(--color-text); padding: var(--space-4) 0; }
+@media (max-width: 899.98px) {
+  .overview { grid-template-columns: 1fr; gap: var(--space-6); }
 }
-
-.features-section { background: linear-gradient(180deg, transparent, var(--color-bg-soft), transparent); border-block: 1px solid var(--color-border-soft); }
-.feature {
-  display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
-  padding: var(--space-3) 0;
-}
-.feature__dot {
-  flex: 0 0 28px;
-  width: 28px; height: 28px;
-  border-radius: 50%;
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.feature p { margin: 0; color: var(--color-text); }
 
 .specs {
+  margin: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  overflow: hidden;
   background: var(--color-surface);
+  overflow: hidden;
 }
 .spec-row {
   display: grid;
-  grid-template-columns: 200px 1fr;
+  grid-template-columns: 180px 1fr;
+  gap: var(--space-4);
   padding: var(--space-4) var(--space-5);
-  border-top: 1px solid var(--color-border-soft);
+  border-top: 1px solid var(--color-border);
 }
 .spec-row:first-child { border-top: 0; }
-.spec-row__label { color: var(--color-text-dim); font-size: 0.85rem; letter-spacing: 0.05em; text-transform: uppercase; }
-.spec-row__value { color: var(--color-text); }
-@media (max-width: 640px) {
+.spec-row dt { color: var(--color-text-muted); }
+.spec-row dd { margin: 0; color: var(--color-text); font-size: var(--text-sm); line-height: 1.75; }
+@media (max-width: 767.98px) {
   .spec-row { grid-template-columns: 1fr; gap: var(--space-1); }
 }
-.spec-note { margin-top: var(--space-3); font-size: 0.78rem; }
-
-.cta {
-  text-align: center;
-  background: radial-gradient(600px 240px at 50% 50%, rgba(0, 229, 255, 0.1), transparent 70%);
-}
-.cta__inner { max-width: 640px; margin: 0 auto; }
-.cta p { margin-bottom: var(--space-5); }
+.spec-note { margin: var(--space-3) 0 0; }
 </style>

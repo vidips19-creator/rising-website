@@ -12,8 +12,8 @@ defineEmits(['retry'])
 </script>
 
 <template>
-  <div class="load-error">
-    <p class="muted">{{ message }}</p>
+  <div class="load-error" role="alert">
+    <p>{{ message }} Check your connection and try again.</p>
     <button type="button" class="btn btn--ghost" @click="$emit('retry')">
       Try again
     </button>
@@ -22,14 +22,15 @@ defineEmits(['retry'])
 
 <style scoped>
 .load-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-4);
   background: var(--color-surface);
-  border: 1px dashed var(--color-border);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  padding: var(--space-6);
-  text-align: center;
-  margin-top: var(--space-5);
+  padding: var(--space-5);
 }
-.load-error p {
-  margin: 0 0 var(--space-4);
-}
+.load-error p { margin: 0; }
 </style>

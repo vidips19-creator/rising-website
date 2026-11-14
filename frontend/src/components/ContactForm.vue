@@ -32,9 +32,9 @@ async function submit() {
     status.value = 'error'
     if (err.response?.data && typeof err.response.data === 'object') {
       errors.value = err.response.data
-      errorMessage.value = 'Please check the fields below.'
+      errorMessage.value = 'Some fields need fixing. Check the notes under each one.'
     } else {
-      errorMessage.value = 'Something went wrong. Please try again.'
+      errorMessage.value = "Your enquiry wasn't sent. Check your connection and try again, or email contact@risingcompute.in."
     }
   }
 }
@@ -97,7 +97,7 @@ async function submit() {
         <span v-if="errors.message" class="form-error">{{ errors.message[0] }}</span>
       </div>
 
-      <p v-if="errorMessage" class="form-error">{{ errorMessage }}</p>
+      <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
 
       <button type="submit" class="btn btn--primary btn--full" :disabled="status === 'loading'">
         {{ status === 'loading' ? 'Sending…' : 'Send enquiry' }}
@@ -108,8 +108,8 @@ async function submit() {
       </p>
     </template>
 
-    <div v-else class="form-success">
-      <h3>Thanks — message received.</h3>
+    <div v-else class="form-success" role="status">
+      <h3>Enquiry sent.</h3>
       <p>One of the founders will follow up at <strong>{{ form.email }}</strong> within one business day.</p>
     </div>
   </form>
@@ -117,13 +117,19 @@ async function submit() {
 
 <style scoped>
 .contact-form {
-  background: linear-gradient(180deg, var(--color-surface), var(--color-surface-2));
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: var(--space-6);
 }
+.contact-form .btn { margin-top: var(--space-2); }
 .contact-form__legal {
-  font-size: 0.78rem;
-  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+  margin: var(--space-4) 0 0;
+}
+.form-success h3 { margin-bottom: var(--space-2); }
+.form-success p { margin: 0; }
+@media (max-width: 767.98px) {
+  .contact-form { padding: var(--space-5); }
 }
 </style>

@@ -1,5 +1,6 @@
 <script setup>
 import HeroEarth from '../components/HeroEarth.vue'
+import HardwareAssembly from '@/components/HardwareAssembly.vue'
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
@@ -48,6 +49,8 @@ const values = [
 
 <template>
   <HeroEarth />
+
+  <HardwareAssembly />
 
   <!-- VALUES -->
   <section class="section section--tight">

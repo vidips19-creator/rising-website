@@ -22,28 +22,28 @@ async function load() {
 onMounted(load)
 
 useSeo(() => ({
-  title: 'About RisingCompute — satellite compute engineers, Surat & IIST',
-  description: 'RisingCompute designs space-grade compute IP cores for AI, satellites, and robotics. The founding team built flight computation systems in the SSPACE lab at IIST before licensing the same IP on the open market.',
+  title: 'About RisingCompute: the engineers who weave flight code by hand',
+  description: 'RisingCompute is a small team of engineers in Surat who write RTL and flight software by hand. Their code has executed in orbit on five-plus flight packages and spacecraft, and runs on more than ₹50 crore of infrastructure.',
   canonical: '/about',
 }))
 
 const values = [
-  { name: 'Fast', body: 'We measure things. We ship blocks. We don\'t hide behind roadmaps.' },
-  { name: 'Reliable', body: 'Verification-first. Documentation that an integrator can actually use.' },
-  { name: 'Robust', body: 'Designed for orbits and factory floors — robustness is the baseline, not a feature.' },
+  { name: 'Written by hand', body: 'Every line has an author who can explain why it is there. Nothing in a delivery was generated and waved through.' },
+  { name: 'Proven before sold', body: 'Verification first, and a flight record behind it. Documentation an integrator can actually use.' },
+  { name: 'Ours to answer for', body: 'When you buy a block from us you buy the people who wrote it. The same engineers pick up when you call.' },
 ]
 </script>
 
 <template>
   <SectionHero
-    title="Built by a satellite-software team, for everyone who needs that compute."
-    subtitle="RisingCompute designs parallel hardware architectures and IP cores for AI, space, and robotics. The founders met in the SSPACE lab at IIST, and brought the same standards out into the open."
+    title="Experienced hands, weaving digital code in an age of mass-produced junk."
+    subtitle="RisingCompute writes RTL and flight software the slow way: by hand, by engineers whose code has already executed in orbit. The founders met in the SSPACE lab at IIST and brought that standard out into the open."
   />
 
   <!-- STORY -->
   <section class="section section--tight">
     <div class="container split">
-      <h2>Closing the compute gap.</h2>
+      <h2>Why we still weave by hand.</h2>
       <div class="story">
         <p>
           RisingCompute began in 2026 inside the SSPACE lab at IIST, where our founding
@@ -51,13 +51,17 @@ const values = [
           since flown in space.
         </p>
         <p>
-          Working at that level taught us something simple: the difference between what a
-          research team can do with AI and what most engineers and companies can do comes
-          down to the compute they have access to. We started RisingCompute to close that
-          gap. By building parallel hardware architectures and reusable IP cores, we make
-          accelerated compute scalable and easy to integrate, so an aerospace OEM, a
-          robotics startup, or a defense electronics lab can get research-grade
-          performance without rebuilding the stack from scratch.
+          Since then our code has executed in orbit on five-plus flight packages and
+          spacecraft, and has been deployed on more than ₹50 crore of infrastructure.
+          Working at that level teaches you what a single wrong line costs when nobody
+          can reach the hardware to fix it.
+        </p>
+        <p>
+          Code has become cheap. A model will write flight software for the price of a
+          subscription, and an intern will paste it in. We started RisingCompute for the
+          teams who cannot afford that bargain: an aerospace OEM, a robotics startup, or
+          a defence electronics lab that needs a block it never has to think about again.
+          You are not buying RTL from us. You are buying the reliability.
         </p>
       </div>
     </div>
@@ -90,7 +94,7 @@ const values = [
   <section class="section section--tight section--ruled">
     <div class="container">
       <div class="section-head">
-        <h2>Fast. Reliable. Robust.</h2>
+        <h2>How the work is done.</h2>
       </div>
       <div class="cols">
         <div v-for="v in values" :key="v.name">
@@ -123,8 +127,8 @@ const values = [
   </section>
 
   <CtaBand
-    title="Work with us."
-    text="Talk to the founders directly. Engineering-first conversations only."
+    title="Talk to the people who wrote it."
+    text="You reach the founders directly. Engineering-first conversations only."
   />
 </template>
 

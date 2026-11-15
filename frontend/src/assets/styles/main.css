@@ -1,39 +1,43 @@
 /* ===================================================================
- * RisingCompute — Design tokens & base styles
- * Brand (design-document §7): Deep Space Indigo canvas, Slate Navy
- * surfaces, Accelerate Cyan for interactive elements only.
- * Depth comes from one-step surfaces and hairlines, not gradients/glow.
+ * RisingCompute: design tokens & base styles
+ * Handwoven branding. The palette is a weaver's: indigo-dyed cloth for
+ * the canvas, undyed (kora) cotton for text, zari gold for anything you
+ * can press. Depth comes from one-step surfaces and hairlines.
  * =================================================================== */
 
 :root {
-  /* Surfaces */
-  --color-bg:           #0B1437;   /* Deep Space Indigo — canvas (L0) */
-  --color-bg-soft:      #111B47;   /* inputs, row hover */
-  --color-surface:      #1A2347;   /* Slate Navy — panels (L1) */
-  --color-surface-2:    #232C57;
-  --color-space:        #030712;   /* hero scene backdrop */
+  /* Surfaces: indigo-vat cloth, one step lighter per level */
+  --color-bg:           #131C4A;   /* indigo, canvas (L0) */
+  --color-bg-soft:      #18225A;   /* inputs, row hover */
+  --color-surface:      #1C2762;   /* panels (L1) */
+  --color-surface-2:    #25317A;
+  --color-deep:         #0A0F2C;   /* hero scene backdrop */
 
   /* Hairlines */
-  --color-border:       #2A3463;
-  --color-border-soft:  #1F2750;
+  --color-border:       #34408A;
+  --color-border-soft:  #232E6B;
 
-  /* Text */
-  --color-text:         #F4F6FB;   /* Mist */
-  --color-text-muted:   #B6BED2;
-  --color-text-dim:     #8A93A6;   /* Steel */
+  /* Text: kora, the colour of undyed cotton */
+  --color-kora:         #F1E9D8;
+  --color-ink:          #1A1305;   /* text on kora and on gold */
+  --color-text:         #F1E9D8;
+  --color-text-muted:   #C6C1BC;
+  --color-text-dim:     #9C99A8;
 
-  /* Accent — links, buttons, focus, active nav. Nothing decorative. */
-  --color-accent:       #00E5FF;
-  --color-accent-hover: #6FF0FF;
-  --color-accent-ink:   #04121F;   /* text on accent fills */
-  --color-accent-soft:  rgba(0, 229, 255, 0.16);
+  /* Accent: zari gold, the metal thread. Links, buttons, focus, active nav. */
+  --color-accent:       #E3B04B;
+  --color-accent-hover: #F2C977;
+  --color-accent-ink:   #1A1305;
+  --color-accent-soft:  rgba(227, 176, 75, 0.2);
+  --color-madder:       #D9573F;   /* the red end in the selvedge; never interactive */
 
-  --color-success:      #22C55E;
-  --color-warning:      #F59E0B;
-  --color-error:        #FF6B6B;   /* lifted from #EF4444 for AA contrast on indigo */
+  --color-success:      #6FCF97;
+  --color-warning:      #F2C977;
+  --color-error:        #FF8E7A;
 
-  /* Typography — three weights only */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  /* Typography: Eczar for headings, Anek Latin for everything read at length */
+  --font-display: 'Eczar', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Anek Latin', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --weight-regular: 400;
   --weight-medium: 500;
@@ -89,7 +93,7 @@ html, body {
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: var(--weight-regular);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
@@ -109,18 +113,19 @@ body {
 
 /* ---------- Typography ---------- */
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
   font-weight: var(--weight-semibold);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
   margin: 0 0 var(--space-4);
   color: var(--color-text);
   text-wrap: balance;
 }
 h1 { font-size: clamp(var(--text-3xl), 4.4vw, var(--text-4xl)); }
 h2 { font-size: clamp(var(--text-xl), 2.8vw, var(--text-3xl)); }
-h3 { font-size: var(--text-lg); line-height: 1.25; letter-spacing: -0.01em; }
-h4 { font-size: var(--text-md); line-height: 1.25; letter-spacing: -0.01em; }
+h3, h4 { font-family: var(--font-sans); line-height: 1.25; letter-spacing: 0; }
+h3 { font-size: var(--text-lg); }
+h4 { font-size: var(--text-md); }
 
 p {
   margin: 0 0 var(--space-4);
@@ -220,6 +225,14 @@ code, pre, kbd {
   color: var(--color-text);
 }
 
+/* For the one light surface (the sewn-in label): ink on kora. */
+.btn--ink {
+  background: var(--color-ink);
+  color: var(--color-kora);
+}
+.btn--ink:hover { background: #33270f; color: var(--color-kora); }
+.btn--ink:focus-visible { outline-color: var(--color-ink); }
+
 .btn--full { width: 100%; }
 
 .link-back {
@@ -269,6 +282,16 @@ code, pre, kbd {
 .cols p { margin-bottom: 0; }
 @media (max-width: 899.98px) {
   .cols, .cols--2 { grid-template-columns: 1fr; gap: var(--space-5); }
+}
+
+/* ---------- Selvedge ----------
+   The finished edge of a handwoven cloth, where the weaver's stripe runs.
+   Marks the two edges of every page: under the page title and above the footer. */
+.selvedge {
+  height: 9px;
+  background:
+    linear-gradient(90deg, var(--color-accent) 50%, transparent 50%) 0 0 / 10px 3px repeat-x,
+    linear-gradient(90deg, transparent 50%, var(--color-madder) 50%) 0 6px / 10px 3px repeat-x;
 }
 
 /* ---------- Forms ---------- */

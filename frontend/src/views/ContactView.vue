@@ -16,7 +16,7 @@ const defaultInterest = INTERESTS.includes(requested) ? requested : 'other'
 
 useSeo(() => ({
   title: 'Request an IP core evaluation or datasheet — RisingCompute',
-  description: 'Start an evaluation of our space-grade AI inference, cryptography, or communication IP cores. Conversations land with an engineer, not a sales rep. One business-day reply.',
+  description: 'Start an evaluation of our hand-written AI inference, cryptography, or communication IP cores. Conversations land with an engineer who has shipped flight code, not a sales rep. One business-day reply.',
   canonical: '/contact',
 }))
 </script>
@@ -24,7 +24,7 @@ useSeo(() => ({
 <template>
   <SectionHero
     title="Start an evaluation."
-    subtitle="Conversations land with an engineer, not a sales rep. One business-day reply."
+    subtitle="Your message lands with an engineer who has shipped flight code, not a sales rep. One business-day reply."
   />
 
   <section class="section section--tight">

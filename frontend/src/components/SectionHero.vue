@@ -14,14 +14,15 @@ defineProps({
       <h1>{{ title }}</h1>
       <p v-if="subtitle" class="page-hero__sub">{{ subtitle }}</p>
     </div>
+    <div class="selvedge" aria-hidden="true"></div>
   </section>
 </template>
 
 <style scoped>
 .page-hero {
-  padding: var(--space-9) 0 var(--space-8);
-  border-bottom: 1px solid var(--color-border-soft);
+  padding: var(--space-9) 0 0;
 }
+.page-hero .selvedge { margin-top: var(--space-8); }
 .page-hero h1 {
   max-width: 22ch;
   margin: 0;
@@ -32,6 +33,7 @@ defineProps({
   margin: var(--space-5) 0 0;
 }
 @media (max-width: 767.98px) {
-  .page-hero { padding: var(--space-8) 0 var(--space-7); }
+  .page-hero { padding: var(--space-8) 0 0; }
+  .page-hero .selvedge { margin-top: var(--space-7); }
 }
 </style>

@@ -25,13 +25,14 @@ const year = new Date().getFullYear()
 
 <template>
   <footer class="footer">
+    <div class="selvedge" aria-hidden="true"></div>
     <div class="container footer__grid">
       <div class="footer__brand">
         <div class="brand-line">
           <img src="/logo-mark.png" alt="" class="brand-line__logo" width="46" height="28" />
           <strong>RisingCompute</strong>
         </div>
-        <p>Accelerating the compute. IP cores for AI, space, and robotics.</p>
+        <p>Handwoven RTL and flight software for hardware that has to work the first time.</p>
         <p class="meta">Awaiting incubation at STIIC, IIST.</p>
       </div>
 
@@ -78,7 +79,7 @@ const year = new Date().getFullYear()
 
     <div class="container">
       <div class="footer__bottom">
-      <p>© {{ year }} RisingCompute Pvt Ltd, Surat, Gujarat, India</p>
+      <p>© {{ year }} RisingCompute Pvt Ltd. Handwoven in Surat, Gujarat, India.</p>
       <p class="footer__legal">
         <RouterLink to="/contact">Privacy</RouterLink>
         <RouterLink to="/contact">Terms</RouterLink>
@@ -91,9 +92,9 @@ const year = new Date().getFullYear()
 
 <style scoped>
 .footer {
-  border-top: 1px solid var(--color-border);
-  padding: var(--space-8) 0 var(--space-5);
+  padding: 0 0 var(--space-5);
 }
+.footer > .selvedge { margin-bottom: var(--space-8); }
 
 .footer__grid {
   display: grid;
@@ -118,6 +119,7 @@ const year = new Date().getFullYear()
 .footer__brand p { max-width: 32ch; margin-bottom: var(--space-2); }
 
 .footer h2 {
+  font-family: var(--font-sans);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   letter-spacing: 0;

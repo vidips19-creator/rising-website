@@ -22,8 +22,8 @@ async function load() {
 onMounted(load)
 
 useSeo(() => ({
-  title: 'Compute IP cores for space, AI & robotics — RisingCompute',
-  description: 'Three production-bound semiconductor IP cores for satellite payloads, defence electronics, and robotics: AI inference, hardware cryptography, and SpaceWire/CAN/UART communication blocks. FPGA and ASIC portable, quote-based licensing.',
+  title: 'Handwoven IP cores for space, AI & robotics: RisingCompute',
+  description: 'Three hand-written, production-bound semiconductor IP cores for satellite payloads, defence electronics, and robotics: AI inference, hardware cryptography, and SpaceWire/CAN/UART communication blocks. FPGA and ASIC portable, quote-based licensing.',
   canonical: '/products',
   jsonLd: products.value.length ? {
     '@context': 'https://schema.org',
@@ -40,8 +40,8 @@ useSeo(() => ({
 
 <template>
   <SectionHero
-    title="IP cores for AI, space, and robotics."
-    subtitle="Three production-bound blocks. Quote-based licensing. Datasheets and evaluation kits on request."
+    title="Three cores off the loom."
+    subtitle="AI inference, cryptography, and communication, each written by hand by engineers with code in orbit. Quote-based licensing. Datasheets and evaluation kits on request."
   />
 
   <section class="section section--tight">
@@ -57,7 +57,7 @@ useSeo(() => ({
       </ul>
 
       <div class="custom">
-        <p>Looking for a custom block or a full ASIC service?</p>
+        <p>Need a block woven to order, or a full ASIC service?</p>
         <RouterLink :to="{ path: '/contact', query: { interest: 'custom-asic' } }" class="btn btn--ghost">
           Ask about custom work
         </RouterLink>

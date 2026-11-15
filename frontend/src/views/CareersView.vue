@@ -21,8 +21,8 @@ async function load() {
 onMounted(load)
 
 useSeo(() => ({
-  title: 'Careers — RTL, verification & DSP roles at RisingCompute',
-  description: "Build silicon that flies. VLSI, RTL, verification, and DSP roles on space-grade compute IP — founder-led engineering, real flight-heritage work, and ownership over a block, not a sliver.",
+  title: 'Careers: RTL, verification & DSP roles at RisingCompute',
+  description: "Learn to write code that flies. VLSI, RTL, verification, and DSP roles on hand-written, space-grade compute IP: founder-led engineering, real flight-heritage work, and ownership over a block, not a sliver.",
   canonical: '/careers',
   jsonLd: jobs.value.length ? {
     '@context': 'https://schema.org',
@@ -54,8 +54,8 @@ function fmtDate(iso) {
 
 <template>
   <SectionHero
-    title="Build silicon that flies."
-    subtitle="We're a small founding team in Surat and at IIST. The bar is high; so is the autonomy. If you want to own real RTL, real verification, and real customer relationships from day one, we should talk."
+    title="Learn the craft. Write code that flies."
+    subtitle="We're a small founding team in Surat and at IIST, and we write every line by hand. The bar is high; so is the autonomy. If you want to understand your RTL well enough to sign your name to it, we should talk."
   />
 
   <section class="section section--tight">
@@ -64,6 +64,7 @@ function fmtDate(iso) {
         <h2 class="col-h">Why us</h2>
         <ul class="ruled plain">
           <li>Founder-led engineering. You sit next to the people who decide what to build.</li>
+          <li>A real apprenticeship. You write the code yourself, and someone who has flown code reviews it.</li>
           <li>Real flight-heritage work. Variants of our IP have flown.</li>
           <li>Ownership over a block, not a sliver.</li>
           <li>Equity for the first ten people.</li>

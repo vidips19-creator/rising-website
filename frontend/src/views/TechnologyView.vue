@@ -4,12 +4,20 @@ import CtaBand from '@/components/CtaBand.vue'
 import { useSeo } from '@/composables/useSeo'
 
 useSeo(() => ({
-  title: 'Space-grade compute architecture — RisingCompute',
-  description: 'How we build onboard compute for space and robotics: parallel-by-design datapaths, verification-first RTL with UVM coverage, FPGA-to-ASIC portability, and security built into the architecture rather than bolted on.',
+  title: 'How handwoven RTL is made: RisingCompute',
+  description: 'How we build onboard compute for space and robotics: hand-written RTL with a named author for every line, verification-first with UVM coverage, FPGA-to-ASIC portability, and security built into the architecture rather than bolted on.',
   canonical: '/technology',
 }))
 
 const pillars = [
+  {
+    title: 'Written by hand',
+    body: 'Every line of RTL and flight code has an author who can explain it and a second engineer who reviewed it. We do not ship generated code, and we do not ship code nobody on the team understands.',
+  },
+  {
+    title: 'Flown before it is sold',
+    body: 'The blocks in the catalogue descend from code that has executed in orbit on five-plus flight packages and spacecraft. You inherit that record, not a promise.',
+  },
   {
     title: 'Parallel by design',
     body: 'Datapaths are parallel from the first line of RTL. The architecture is not a serial CPU that we widened — it is parallel-native.',
@@ -31,8 +39,8 @@ const pillars = [
 
 <template>
   <SectionHero
-    title="An architecture built for AI, space, and robotics, in that order."
-    subtitle="A short tour of the design principles that show up in every block we ship. If you want the spec-sheet version, request a datasheet."
+    title="How a handwoven block is made."
+    subtitle="Six habits that show up in every block we ship. They are slower than generating the code, and they are the reason the code can be trusted. For the spec-sheet version, request a datasheet."
   />
 
   <!-- PILLARS -->

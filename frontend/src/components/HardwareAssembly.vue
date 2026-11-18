@@ -1,431 +1,366 @@
 <script setup>
 import { onMounted, onBeforeUnmount, ref, computed } from 'vue'
-import { RouterLink } from 'vue-router'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
+
+/* ------------------------------------------------------------------
+   Copy for the three stages. Text in [ brackets ] is placeholder:
+   replace it with real part numbers, sizes and interface lists.
+------------------------------------------------------------------- */
+const stages = [
+  {
+    kicker: '01 · The brain', title: 'Main processor',
+    head: 'Main processor', sub: 'Rad-tolerant FPGA SoC',
+    lines: ['Hosts AI inference, crypto and comms IP cores', '[ add part number and logic resources ]'],
+    accent: '#4fe3d0', anchor: 'cpu',
+  },
+  {
+    kicker: '02 · Memory', title: 'Memory',
+    head: 'Memory', sub: 'Working memory and boot storage',
+    lines: ['[ add memory type and size ]', '[ add boot storage ]'],
+    accent: '#4fe3d0', anchor: 'mem',
+  },
+  {
+    kicker: '03 · Connectivity', title: 'Connectivity',
+    head: 'Connectivity', sub: 'Interfaces to the rest of the payload',
+    lines: ['SpaceWire and CAN', 'Ethernet RJ45', '[ list connectors and interface ICs ]'],
+    accent: '#ff5c93', anchor: 'conn',
+  },
+]
+const BOUNDS = [0, 0.3, 0.64, 1]
 
 const wrap = ref(null)
 const canvasHost = ref(null)
 const progress = ref(0)
-const temp = ref(34.2)
-const activeIndex = ref(0)
-const callouts = ref([])
-const showCallouts = ref(true)
-const hoverKey = ref(null)
-const pinnedKey = ref(null)
+const stageIdx = ref(0)
+const enter = ref(0)
+const compact = ref(false)
+const card = ref({ op: 0, x: 0, y: 0, ax: 0, ay: 0 })
 
-// NOTE: placeholder copy. Replace the specs with your real numbers.
-const partInfo = {
-  shield: {
-    kind: 'Radiation shield', name: 'Rad-tol shielding',
-    desc: 'Graded laminate plate that cuts the radiation dose reaching the electronics underneath.',
-    specs: { Material: 'Ta/Al laminate', Thickness: '2.0 mm', Role: 'Dose attenuation' },
-  },
-  heat: {
-    kind: 'Thermal', name: 'Heatsink and gap pad',
-    desc: 'Machined fins pull heat out of the FPGA lid through a compliant thermal pad.',
-    specs: { Material: 'Machined aluminum', Fins: '12', Interface: 'Gap pad on FPGA lid' },
-  },
-  fpga: {
-    kind: 'Compute', name: 'Space-grade compute core',
-    desc: 'The radiation-tolerant FPGA that hosts our AI inference, cryptography and SpaceWire/CAN IP cores.',
-    specs: { Hosts: 'AI, crypto, SpaceWire/CAN', Package: 'Ceramic, nickel lid', Status: 'Active' },
-  },
-  power: {
-    kind: 'Power', name: 'Power management',
-    desc: 'Regulators, inductors and tantalum capacitors that keep the rails clean for the compute core.',
-    specs: { Rails: '3V3 / 1V0', Regulators: '3', Storage: 'Tantalum caps' },
-  },
-  board: {
-    kind: 'Base board', name: 'Flight PCB',
-    desc: 'Multilayer base board carrying the SMD passives, status LEDs and the J1 header.',
-    specs: { Header: 'J1, 2 x 20 pin', Passives: 'SMD 0402 class', Revision: 'RC-FLT-01 Rev B' },
-  },
+const cardStyle = computed(() =>
+  compact.value ? { opacity: card.value.op } : { opacity: card.value.op, transform: `translate(${card.value.x}px, ${card.value.y}px)` }
+)
+const leadPts = computed(() => {
+  const c = card.value
+  return `${c.ax},${c.ay} ${c.x},${c.ay} ${c.x},${c.y + 16}`
+})
+
+let renderer, composer, scene, camera, raf, resizeObs, io, clock
+let running = false, isMobile = false, reduceMotion = false, texScale = 1
+let cpuMat, boardMat
+const drops = []
+const anchors = {
+  cpu: new THREE.Vector3(0, 0.25, 0.3),
+  mem: new THREE.Vector3(1.45, 0.2, 0.1),
+  conn: new THREE.Vector3(2.5, 0.5, 1.35),
 }
-const shownKey = computed(() => hoverKey.value || pinnedKey.value)
-const activePart = computed(() => (shownKey.value ? partInfo[shownKey.value] : null))
-const isPinnedShown = computed(() => !!shownKey.value && shownKey.value === pinnedKey.value)
-const raycaster = new THREE.Raycaster()
-const ptr = new THREE.Vector2()
-let hoverBox = null
-
-const calloutDefs = [
-  { key: 'shield', side: 'right', name: 'Rad-Tol Shielding', spec: 'Ta/Al laminate, 2.0 mm', from: 0.38, to: 0.55 },
-  { key: 'heat', side: 'right', name: 'Thermal Dissipation', spec: 'Machined aluminum fins', from: 0.38, to: 0.55 },
-  { key: 'fpga', side: 'right', name: 'Compute Core', spec: 'Rad-hard FPGA', from: 0.72, to: 0.88 },
-  { key: 'power', side: 'left', name: 'Power Management', spec: '3V3 / 1V0 regulators', from: 0.72, to: 0.88 },
-]
-const anchors = {}
-const _v = new THREE.Vector3()
-let io = null, running = false, isMobile = false, reduceMotion = false
-
-const stages = [
-  { from: 0, to: 0.25, tag: 'Flight-ready architecture', title: 'Engineered for orbit.', body: 'Fully assembled flight board: compute, power and shielding in one stack.' },
-  { from: 0.25, to: 0.6, tag: 'Rad-tol custom shielding', title: 'Shield and heatsink lift off.', body: 'The radiation shield and thermal plate separate to expose the compute layer.' },
-  { from: 0.6, to: 1.01, tag: 'Space-grade compute core', title: 'FPGA and power chips.', body: 'Radiation-hardened FPGA, high-speed SerDes and power management on the base PCB.' },
-]
-
-let renderer, scene, camera, raf, resizeObs, clock
-const parts = {}
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 const seg = (p, a, b) => clamp((p - a) / (b - a))
 const ease = (t) => t * t * (3 - 2 * t)
 const rngMaker = (seed) => { let s = seed; return () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296 }
 
-/* ---------------- procedural textures ---------------- */
+/* ------------------------------------------------------------------
+   Board layout, in world units. Board is 6.4 x 5.6, top surface y = 0.06
+------------------------------------------------------------------- */
+const U = 320 // texture pixels per world unit
+const tx = (x) => (x + 3.2) * U
+const tz = (z) => (z + 2.8) * U
+const TOP = 0.06
 
-function canvasTex(w, h, draw, srgb = true) {
+const FP = {
+  cpu: { x: 0, z: 0.3, w: 1.9, d: 1.9 },
+  m: [
+    { x: 1.55, z: -0.4, w: 0.8, d: 0.7 },
+    { x: 1.4, z: 0.55, w: 0.85, d: 0.7 },
+    { x: -0.85, z: 1.8, w: 0.95, d: 0.7 },
+    { x: 0.2, z: 1.8, w: 0.95, d: 0.7 },
+    { x: 1.25, z: 1.8, w: 0.95, d: 0.7 },
+  ],
+  header: { x: -2.78, z: -0.1, w: 0.55, d: 3.5 },
+  cube: { x: -1.95, z: -2.05, w: 0.95, d: 0.85 },
+  lilac: { x: 0.55, z: -2.1, w: 0.5, d: 0.45 },
+  rj45: { x: 2.5, z: 1.35, w: 1.3, d: 1.3 },
+  usb: { x: 2.55, z: -0.2, w: 0.8, d: 0.8 },
+  logo: { x: 2.2, z: -2.0, w: 1.3, d: 0.8 },
+}
+
+const PINK = [
+  [[-2.4, -1.9], [-2.4, -1.1], [-1.8, -0.5], [-1.2, -0.5], [-0.95, -0.3]],
+  [[-2.3, 1.3], [-1.8, 1.3], [-1.3, 0.8], [-1.0, 0.8]],
+  [[-0.4, -0.7], [-0.4, -1.5], [0.2, -1.9], [1.2, -1.9]],
+  [[1.9, 0.1], [2.1, 0.1], [2.4, 0.4], [2.4, 0.7]],
+]
+const MINT = []
+for (let i = 0; i < 8; i++) {
+  const z = -0.5 + i * 0.2, j = i % 2 ? 0.05 : -0.05
+  MINT.push([[0.95, z], [1.0, z], [1.06, z + j], [1.15, z + j]])
+}
+for (let i = 0; i < 8; i++) {
+  const x = -0.8 + i * 0.22
+  MINT.push([[x, 1.25], [x, 1.32], [x + 0.05, 1.38], [x + 0.05, 1.45]])
+}
+
+function paintBoard(g, mode) {
+  const base = mode === 'base'
+  const r = rngMaker(11)
+  g.fillStyle = base ? '#07090d' : '#000'
+  g.fillRect(0, 0, 2048, 1792)
+  g.lineCap = 'round'; g.lineJoin = 'round'
+  const path = (pts) => {
+    g.beginPath()
+    pts.forEach(([x, z], i) => (i ? g.lineTo(tx(x), tz(z)) : g.moveTo(tx(x), tz(z))))
+    g.stroke()
+  }
+
+  if (!base) {
+    g.lineWidth = 4
+    g.strokeStyle = '#ff5c93'; PINK.forEach(path)
+    g.strokeStyle = '#58f2c8'; MINT.forEach(path)
+    return
+  }
+
+  // faint copper under the glowing routes
+  g.strokeStyle = '#151c23'; g.lineWidth = 7
+  PINK.concat(MINT).forEach(path)
+
+  const blocks = [FP.cpu, ...FP.m, FP.header, FP.cube, FP.lilac, FP.rj45, FP.usb, FP.logo]
+  const inBlock = (x, z, pad = 0.12) =>
+    blocks.some((f) => Math.abs(x - f.x) < f.w / 2 + pad && Math.abs(z - f.z) < f.d / 2 + pad)
+
+  // silkscreen outlines
+  g.strokeStyle = '#c4ccd6'; g.fillStyle = '#c4ccd6'; g.lineWidth = 3
+  const rect = (f, inset = 0) =>
+    g.strokeRect(tx(f.x - f.w / 2 + inset), tz(f.z - f.d / 2 + inset), (f.w - 2 * inset) * U, (f.d - 2 * inset) * U)
+  ;[FP.cpu, ...FP.m, FP.cube, FP.lilac, FP.rj45, FP.usb].forEach((f) => rect(f))
+  rect(FP.header); rect(FP.header, 0.1)
+  for (let k = 0; k < 30; k++) {
+    for (const dx of [-0.1, 0.1]) {
+      g.beginPath(); g.arc(tx(FP.header.x + dx), tz(-1.75 + k * 0.115), 4, 0, 7); g.stroke()
+    }
+  }
+
+  // mounting holes
+  ;[[-3.0, -2.6], [3.0, -2.6], [-3.0, 2.6], [3.0, 2.6], [0, -2.6], [0, 2.6]].forEach(([x, z]) => {
+    g.fillStyle = '#000'; g.beginPath(); g.arc(tx(x), tz(z), 16, 0, 7); g.fill()
+    g.strokeStyle = '#8f9aa6'; g.lineWidth = 3; g.beginPath(); g.arc(tx(x), tz(z), 22, 0, 7); g.stroke()
+  })
+
+  // reference designators and small footprints
+  g.fillStyle = 'rgba(205,213,223,0.9)'; g.strokeStyle = '#aeb8c4'; g.lineWidth = 2
+  const kinds = ['C', 'R', 'U', 'L', 'TP', 'D', 'Q', 'REG_']
+  g.font = 'bold 17px monospace'
+  for (let i = 0; i < 170; i++) {
+    const x = (r() - 0.5) * 6.0, z = (r() - 0.5) * 5.2
+    if (inBlock(x, z)) continue
+    g.save(); g.translate(tx(x), tz(z))
+    if (r() > 0.6) g.rotate(-Math.PI / 2)
+    g.fillText(kinds[Math.floor(r() * kinds.length)] + Math.floor(1 + r() * 180), 0, 0)
+    g.restore()
+  }
+  for (let i = 0; i < 240; i++) {
+    const x = (r() - 0.5) * 6.0, z = (r() - 0.5) * 5.2
+    if (inBlock(x, z, 0.05)) continue
+    const horiz = r() > 0.5
+    g.strokeRect(tx(x), tz(z), horiz ? 28 : 15, horiz ? 15 : 28)
+  }
+
+  // main designators
+  g.font = 'bold 28px monospace'; g.fillStyle = '#e1e7ee'
+  g.fillText('U1', tx(-0.95), tz(-0.72))
+  g.fillText('J1', tx(-3.0), tz(-1.95))
+  g.fillText('J4', tx(1.9), tz(0.65))
+  FP.m.forEach((f, i) => g.fillText('U' + (i + 2), tx(f.x - f.w / 2), tz(f.z - f.d / 2) - 8))
+
+  // logo block
+  const L = FP.logo
+  g.lineWidth = 3; g.strokeStyle = '#d7dee6'; g.fillStyle = '#d7dee6'
+  g.strokeRect(tx(L.x - 0.6), tz(L.z - 0.3), 0.55 * U, 0.6 * U)
+  for (let k = 0; k < 6; k++) { g.fillRect(tx(L.x - 0.55), tz(L.z - 0.24) + k * 20, 0.45 * U, 7) }
+  g.font = 'bold 46px sans-serif'
+  'RISING'.split('').forEach((ch, i) => g.fillText(ch, tx(L.x) + 8 + i * 40, tz(L.z) + 16))
+}
+
+function canvasTex(draw, srgb = true) {
   const c = document.createElement('canvas')
-  c.width = w; c.height = h
-  draw(c.getContext('2d'), w, h)
+  c.width = 2048 * texScale; c.height = 1792 * texScale
+  const g = c.getContext('2d')
+  g.scale(texScale, texScale)
+  draw(g)
   const t = new THREE.CanvasTexture(c)
   if (srgb) t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 8
   return t
 }
 
-function drawPCB(g, W, H, mode) {
-  const C = mode === 'color'
-    ? { base: '#0b3a2a', trace: '#17694c', pad: '#d4af37', hole: '#040605', silk: '#e9eee9', ring: '#c9a24a' }
-    : { base: '#2c2c2c', trace: '#6a6a6a', pad: '#9a9a9a', hole: '#000000', silk: '#7a7a7a', ring: '#9a9a9a' }
-  const r = rngMaker(7)
-  g.fillStyle = C.base; g.fillRect(0, 0, W, H)
-  if (mode === 'color') {
-    for (let i = 0; i < 90000; i++) {
-      g.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.05)'
-      g.fillRect(r() * W, r() * H, 2, 2)
-    }
-  }
-  g.lineCap = 'round'; g.lineJoin = 'round'
-  g.strokeStyle = C.trace; g.lineWidth = 5
-
-  const bus = (x1, y1, x2, y2, n, gap, xm) => {
-    const dx = Math.sign(x2 - x1)
-    const dy = Math.abs(y2 - y1)
-    for (let i = 0; i < n; i++) {
-      g.beginPath()
-      g.moveTo(x1, y1 + i * gap)
-      g.lineTo(xm, y1 + i * gap)
-      g.lineTo(xm + dx * dy, y2 + i * gap)
-      g.lineTo(x2, y2 + i * gap)
-      g.stroke()
-    }
-  }
-  bus(717, 470, 80, 300, 14, 14, 560)
-  bus(717, 830, 80, 1050, 14, 14, 560)
-  bus(1331, 470, 1850, 250, 16, 14, 1480)
-  bus(1331, 830, 1850, 1100, 16, 14, 1480)
-  for (let i = 0; i < 18; i++) { // short vertical runs above / below the FPGA
-    const x = 760 + i * 30
-    g.beginPath(); g.moveTo(x, 391); g.lineTo(x, 300 - (i % 4) * 20); g.lineTo(x + 40, 150); g.lineTo(x + 40, 60); g.stroke()
-    g.beginPath(); g.moveTo(x, 1009); g.lineTo(x, 1100 + (i % 4) * 20); g.lineTo(x + 40, 1250); g.lineTo(x + 40, 1300); g.stroke()
-  }
-
-  // vias
-  for (let i = 0; i < 260; i++) {
-    const x = 60 + r() * (W - 120), y = 60 + r() * (H - 120)
-    if (x > 700 && x < 1350 && y > 370 && y < 1030) continue
-    g.fillStyle = C.ring; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill()
-    g.fillStyle = C.hole; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill()
-  }
-
-  // mounting holes
-  ;[[110, 110], [1938, 110], [110, 1290], [1938, 1290]].forEach(([x, y]) => {
-    g.fillStyle = C.ring; g.beginPath(); g.arc(x, y, 34, 0, 7); g.fill()
-    g.fillStyle = C.hole; g.beginPath(); g.arc(x, y, 20, 0, 7); g.fill()
-  })
-
-  // edge fingers
-  for (let x = 300; x < 1750; x += 42) { g.fillStyle = C.pad; g.fillRect(x, 1335, 24, 65) }
-
-  // silkscreen
-  g.strokeStyle = C.silk; g.fillStyle = C.silk; g.lineWidth = 3
-  g.strokeRect(700, 380, 648, 640)
-  ;[288, 700, 1112].forEach((y) => g.strokeRect(146, y - 125, 240, 250))
-  g.strokeRect(1835, 270, 180, 860)
-  g.font = 'bold 34px monospace'
-  g.fillText('U1', 712, 362)
-  g.fillText('U2', 150, 140); g.fillText('U3', 150, 552); g.fillText('U4', 150, 964)
-  g.fillText('J1', 1850, 252)
-  g.fillText('RC-FLT-01  REV B', 140, 1262)
-  g.fillText('RISINGCOMPUTE', 1500, 1262)
-  g.font = 'bold 22px monospace'
-  g.fillText('+3V3', 1520, 700); g.fillText('GND', 1520, 740)
-}
-
-function makeBrushed() {
-  return canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#b4b4b4'; g.fillRect(0, 0, w, h)
-    const r = rngMaker(3)
-    for (let i = 0; i < 2800; i++) {
-      const y = r() * h, x = r() * w, l = 60 + r() * 300
-      g.strokeStyle = r() > 0.5 ? `rgba(255,255,255,${0.05 + r() * 0.1})` : `rgba(0,0,0,${0.05 + r() * 0.1})`
-      g.lineWidth = 1
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y); g.stroke()
-    }
-  })
-}
-
-function makeLabel(lines, cw, ch, fontPx, color) {
-  return canvasTex(cw, ch, (g) => {
-    g.clearRect(0, 0, cw, ch)
-    g.fillStyle = color
-    g.font = `600 ${fontPx}px monospace`
-    lines.forEach((t, i) => g.fillText(t, cw * 0.14, ch * 0.28 + i * fontPx * 1.5))
-    g.beginPath(); g.arc(cw * 0.08, ch * 0.09, fontPx * 0.35, 0, 7); g.fill()
-  })
-}
-
-function labelPlane(tex, w, d, y) {
-  const m = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, d),
-    new THREE.MeshStandardMaterial({
-      map: tex, transparent: true, roughness: 0.5, metalness: 0,
-      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
-    })
-  )
-  m.rotation.x = -Math.PI / 2
-  m.position.y = y
-  m.userData.noShadow = true
-  return m
-}
-
-/* ---------------- scene ---------------- */
-
+/* ------------------------------------------------------------------
+   Scene
+------------------------------------------------------------------- */
 function build() {
   isMobile = window.matchMedia('(max-width: 860px)').matches
   reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  texScale = isMobile ? 0.5 : 1
   const w = canvasHost.value.clientWidth
   const h = canvasHost.value.clientHeight
 
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+  renderer = new THREE.WebGLRenderer({ antialias: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2))
   renderer.setSize(w, h)
+  renderer.setClearColor(0x020409, 1)
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.05
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.toneMappingExposure = 1.0
   canvasHost.value.appendChild(renderer.domElement)
 
   scene = new THREE.Scene()
   const pmrem = new THREE.PMREMGenerator(renderer)
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-  scene.environmentIntensity = 0.75
+  scene.environmentIntensity = 0.35
 
-  camera = new THREE.PerspectiveCamera(30, w / h, 0.1, 100)
+  camera = new THREE.PerspectiveCamera(32, w / h, 0.1, 100)
   clock = new THREE.Clock()
 
-  const key = new THREE.DirectionalLight(0xffffff, 2.4)
-  key.position.set(4, 10, 6)
-  key.castShadow = true
-  key.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048)
-  key.shadow.camera.left = -8; key.shadow.camera.right = 8
-  key.shadow.camera.top = 8; key.shadow.camera.bottom = -8
-  key.shadow.camera.near = 1; key.shadow.camera.far = 30
-  key.shadow.bias = -0.0005
-  key.shadow.radius = 4
+  const key = new THREE.DirectionalLight(0xffffff, 1.4)
+  key.position.set(-3, 7, 4)
   scene.add(key)
-
-  const rim = new THREE.PointLight(0x38d9ff, 30, 25)
-  rim.position.set(-5, 3, -4)
+  const rim = new THREE.PointLight(0x4fe3d0, 25, 16)
+  rim.position.set(4, 3, -3)
   scene.add(rim)
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.4 }))
-  floor.rotation.x = -Math.PI / 2
-  floor.position.y = -1.0
-  floor.receiveShadow = true
-  scene.add(floor)
+  // board
+  const side = new THREE.MeshStandardMaterial({ color: 0x0a0c10, roughness: 0.7 })
+  boardMat = new THREE.MeshPhysicalMaterial({
+    map: canvasTex((g) => paintBoard(g, 'base')),
+    emissiveMap: canvasTex((g) => paintBoard(g, 'glow')),
+    emissive: 0xffffff, emissiveIntensity: 0.8,
+    roughness: 0.5, metalness: 0.15, clearcoat: 0.5, clearcoatRoughness: 0.35,
+  })
+  const board = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.12, 5.6), [side, side, boardMat, side, side, side])
+  scene.add(board)
 
-  const brushed = makeBrushed()
-  brushed.wrapS = brushed.wrapT = THREE.RepeatWrapping
+  // main processor: starts as a teal highlight, ends as a black package
+  cpuMat = new THREE.MeshStandardMaterial({ color: 0x3f8f99, emissive: 0x2fd0d8, emissiveIntensity: 0.5, roughness: 0.55, metalness: 0.2 })
+  const cpu = new THREE.Mesh(new RoundedBoxGeometry(1.7, 0.16, 1.7, 3, 0.03), cpuMat)
+  cpu.position.set(FP.cpu.x, TOP + 0.08, FP.cpu.z)
+  scene.add(cpu)
 
-  const mat = {
-    pcbTop: new THREE.MeshPhysicalMaterial({
-      map: canvasTex(2048, 1400, (g, W, H) => drawPCB(g, W, H, 'color')),
-      bumpMap: canvasTex(2048, 1400, (g, W, H) => drawPCB(g, W, H, 'bump'), false),
-      bumpScale: 2, roughness: 0.42, metalness: 0.1, clearcoat: 0.6, clearcoatRoughness: 0.3,
-    }),
-    pcbSide: new THREE.MeshStandardMaterial({ color: 0x4a5130, roughness: 0.7 }),
-    pcbBottom: new THREE.MeshStandardMaterial({ color: 0x0a3022, roughness: 0.5 }),
-    epoxy: new THREE.MeshStandardMaterial({ color: 0x0f0f12, roughness: 0.55, metalness: 0 }),
-    ceramic: new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.4, metalness: 0.2 }),
-    nickel: new THREE.MeshStandardMaterial({ color: 0xc4c8ce, metalness: 1, roughness: 0.32, map: brushed, bumpMap: brushed, bumpScale: 0.6 }),
-    alu: new THREE.MeshStandardMaterial({ color: 0xcdd2da, metalness: 1, roughness: 0.28, map: brushed, bumpMap: brushed, bumpScale: 0.4 }),
-    gunmetal: new THREE.MeshStandardMaterial({ color: 0x59606b, metalness: 1, roughness: 0.38, map: brushed, bumpMap: brushed, bumpScale: 0.8 }),
-    steel: new THREE.MeshStandardMaterial({ color: 0x30343b, metalness: 1, roughness: 0.35 }),
-    gold: new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 1, roughness: 0.22 }),
-    inductor: new THREE.MeshStandardMaterial({ color: 0x6d737c, metalness: 0.9, roughness: 0.45 }),
-    tantalum: new THREE.MeshStandardMaterial({ color: 0xc27a1a, metalness: 0.1, roughness: 0.5 }),
-    pad: new THREE.MeshStandardMaterial({ color: 0x8fa2b4, roughness: 0.9, metalness: 0 }),
+  // parts that drop onto the board
+  const add = ({ x, z, w: pw, h: ph, d, bright, dark, glow, a, b, sa, sb, base = 0.15, rad = 0.03 }) => {
+    const mat = new THREE.MeshStandardMaterial({
+      color: bright, emissive: glow, emissiveIntensity: 0, roughness: 0.4, metalness: 0.2, transparent: true, opacity: 0,
+    })
+    const m = new THREE.Mesh(new RoundedBoxGeometry(pw, ph, d, 3, rad), mat)
+    const rest = TOP + ph / 2
+    m.position.set(x, rest, z)
+    m.visible = false
+    scene.add(m)
+    drops.push({ m, mat, rest, a, b, sa, sb, base, bright: new THREE.Color(bright), dark: new THREE.Color(dark) })
+    return m
   }
 
-  const rb = (w, h, d, m, rad = 0.02) => new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, rad), m)
-  const bx = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m)
+  // memory (stage 2)
+  const memColors = [[0xcfeff2, 0x1f3338], [0x5fa8b3, 0x1f3338], [0x6fb6c0, 0x1f3338], [0x6fb6c0, 0x1f3338], [0x6fb6c0, 0x1f3338]]
+  const memSizes = [[0.6, 0.1, 0.5], [0.7, 0.1, 0.55], [0.8, 0.1, 0.55], [0.8, 0.1, 0.55], [0.8, 0.1, 0.55]]
+  FP.m.forEach((f, i) => {
+    add({
+      x: f.x, z: f.z, w: memSizes[i][0], h: memSizes[i][1], d: memSizes[i][2],
+      bright: memColors[i][0], dark: memColors[i][1], glow: 0x6ff0ff,
+      a: 0.38 + i * 0.03, b: 0.5 + i * 0.03, sa: 0.64, sb: 0.82,
+    })
+  })
 
-  const root = new THREE.Group()
-  scene.add(root)
-  parts.root = root
+  // connectivity (stage 3)
+  const teal = 0x2c6f7a, tealDark = 0x1d4a52
+  add({ x: FP.header.x, z: FP.header.z, w: 0.4, h: 0.55, d: 3.2, bright: teal, dark: tealDark, glow: 0x5fd0e0, a: 0.66, b: 0.78, sa: 0.92, sb: 1 })
+  add({ x: FP.cube.x, z: FP.cube.z, w: 0.8, h: 0.7, d: 0.7, bright: teal, dark: tealDark, glow: 0x5fd0e0, a: 0.7, b: 0.82, sa: 0.92, sb: 1 })
+  add({ x: FP.lilac.x, z: FP.lilac.z, w: 0.35, h: 0.25, d: 0.35, bright: 0xa9a7e6, dark: 0x8d8bc4, glow: 0xb9b6ff, a: 0.74, b: 0.86, sa: 1, sb: 1 })
+  add({ x: FP.rj45.x, z: FP.rj45.z, w: 1.1, h: 0.75, d: 1.1, bright: 0xdadee3, dark: 0xdadee3, glow: 0xdff6ff, a: 0.78, b: 0.9, sa: 1, sb: 1, rad: 0.04 })
+  add({ x: FP.usb.x, z: FP.usb.z, w: 0.55, h: 0.35, d: 0.6, bright: 0xdadee3, dark: 0xdadee3, glow: 0xdff6ff, a: 0.82, b: 0.94, sa: 1, sb: 1, rad: 0.03 })
 
-  /* ---- base board ---- */
-  const board = new THREE.Group()
-  const pcb = new THREE.Mesh(new THREE.BoxGeometry(5, 0.16, 3.4), [mat.pcbSide, mat.pcbSide, mat.pcbTop, mat.pcbBottom, mat.pcbSide, mat.pcbSide])
-  board.add(pcb)
-  const TOP = 0.08
-
-  // SMD passives (instanced)
-  const N = isMobile ? 60 : 130
-  const bodies = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.05, 0.06), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }), N)
-  const capsA = new THREE.InstancedMesh(new THREE.BoxGeometry(0.022, 0.052, 0.062), mat.nickel, N)
-  const capsB = new THREE.InstancedMesh(new THREE.BoxGeometry(0.022, 0.052, 0.062), mat.nickel, N)
-  const r = rngMaker(21)
-  const tints = [0x4a3626, 0x1a1a1c, 0x3a4048, 0x5a4630]
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), tmp = new THREE.Matrix4()
-  for (let i = 0; i < N; i++) {
-    let x, z
-    do { x = (r() - 0.5) * 4.6; z = (r() - 0.5) * 3.0 } while (
-      (Math.abs(x) < 1.15 && Math.abs(z) < 1.15) || x < -1.5 || x > 1.85 || (x > 1.05 && Math.abs(z) > 0.6)
-    )
-    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() > 0.5 ? 0 : Math.PI / 2)
-    m4.compose(new THREE.Vector3(x, TOP + 0.025, z), q, new THREE.Vector3(1, 1, 1))
-    bodies.setMatrixAt(i, m4)
-    bodies.setColorAt(i, new THREE.Color(tints[Math.floor(r() * tints.length)]))
-    capsA.setMatrixAt(i, tmp.copy(m4).multiply(new THREE.Matrix4().makeTranslation(0.044, 0, 0)))
-    capsB.setMatrixAt(i, tmp.copy(m4).multiply(new THREE.Matrix4().makeTranslation(-0.044, 0, 0)))
+  // bloom for the glow, desktop only
+  if (!isMobile) {
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
+    composer = new EffectComposer(renderer, target)
+    composer.setPixelRatio(renderer.getPixelRatio())
+    composer.setSize(w, h)
+    composer.addPass(new RenderPass(scene, camera))
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.7, 0.55, 0.9))
+    composer.addPass(new OutputPass())
   }
-  board.add(bodies, capsA, capsB)
-
-  // header connector
-  const housing = rb(0.35, 0.2, 2.0, mat.epoxy, 0.015)
-  housing.position.set(2.2, TOP + 0.1, 0)
-  board.add(housing)
-  const pins = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.32, 0.03), mat.gold, 40)
-  let pi = 0
-  for (const dx of [-0.08, 0.08]) {
-    for (let k = 0; k < 20; k++) {
-      m4.makeTranslation(2.2 + dx, TOP + 0.16, -0.95 + k * 0.1)
-      pins.setMatrixAt(pi++, m4)
-    }
-  }
-  board.add(pins)
-
-  // status LEDs
-  const led = (x, z, col) => {
-    const l = bx(0.09, 0.04, 0.05, new THREE.MeshStandardMaterial({ color: 0x0a1a10, emissive: col, emissiveIntensity: 2.5, roughness: 0.3 }))
-    l.position.set(x, TOP + 0.02, z)
-    return l
-  }
-  board.add(led(1.0, 1.45, 0x22ff88), led(1.18, 1.45, 0xffb020))
-
-  root.add(board)
-  parts.board = board
-
-  /* ---- FPGA ---- */
-  const fpga = new THREE.Group()
-  const sub = rb(1.6, 0.06, 1.6, mat.ceramic, 0.02); sub.position.y = 0.03
-  const lid = rb(1.3, 0.09, 1.3, mat.nickel, 0.03); lid.position.y = 0.105
-  fpga.add(sub, lid)
-  fpga.add(labelPlane(makeLabel(['RC-RT4G', 'RAD-TOL FPGA', 'LOT 2611  KU', 'RISINGCOMPUTE'], 512, 512, 36, '#2a2d33'), 1.2, 1.2, 0.152))
-  const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.004, 24), mat.gold)
-  dot.position.set(-0.7, 0.062, -0.7)
-  fpga.add(dot)
-  fpga.position.y = TOP
-  root.add(fpga)
-  parts.fpga = fpga
-
-  /* ---- power management ---- */
-  const power = new THREE.Group()
-  const qfnTex = makeLabel(['RC-PMU', '3V3 / 1V0', 'A2611'], 256, 256, 28, '#b9bec6')
-  ;[-1.0, 0, 1.0].forEach((z) => {
-    const c = rb(0.55, 0.1, 0.55, mat.epoxy, 0.012); c.position.set(-1.85, 0.05, z)
-    power.add(c)
-    power.add(labelPlane(qfnTex, 0.5, 0.5, 0.102)).position.set(-1.85, 0.102, z)
-  })
-  ;[-0.5, 0.5].forEach((z) => {
-    const ind = rb(0.4, 0.25, 0.4, mat.inductor, 0.03); ind.position.set(-1.15, 0.125, z)
-    power.add(ind)
-  })
-  ;[-0.9, 0.9].forEach((z) => {
-    const t = rb(0.4, 0.15, 0.25, mat.tantalum, 0.02); t.position.set(1.45, 0.075, z)
-    const stripe = bx(0.05, 0.152, 0.252, mat.epoxy); stripe.position.set(1.3, 0.075, z)
-    power.add(t, stripe)
-  })
-  power.position.y = TOP
-  root.add(power)
-  parts.power = power
-
-  /* ---- thermal pad + heatsink ---- */
-  const heat = new THREE.Group()
-  const gap = rb(1.4, 0.04, 1.4, mat.pad, 0.01); gap.position.y = 0.25
-  const base = rb(1.9, 0.1, 1.9, mat.alu, 0.02); base.position.y = 0.32
-  heat.add(gap, base)
-  for (let i = 0; i < 12; i++) {
-    const fin = bx(0.06, 0.55, 1.8, mat.alu)
-    fin.position.set(-0.825 + i * 0.15, 0.645, 0)
-    heat.add(fin)
-  }
-  root.add(heat)
-  parts.heat = heat
-
-  /* ---- radiation shield ---- */
-  const shield = new THREE.Group()
-  const plate = rb(4.4, 0.1, 3.0, mat.gunmetal, 0.04); plate.position.y = 1.05
-  shield.add(plate)
-  shield.add(labelPlane(makeLabel(['RAD-TOL SHIELD', 'Ta/Al LAMINATE  2.0 mm', 'RC-FLT-01 / SH-A'], 1024, 704, 44, '#cfd5dd'), 4.0, 2.75, 1.102))
-  ;[[-2.05, -1.38], [2.05, -1.38], [-2.05, 1.38], [2.05, 1.38]].forEach(([x, z]) => {
-    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 6), mat.steel)
-    head.position.set(x, 1.125, z)
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.0, 20), mat.nickel)
-    post.position.set(x, 0.58, z)
-    shield.add(head, post)
-  })
-  root.add(shield)
-  parts.shield = shield
-
-  const mk = (parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o }
-  anchors.shield = mk(shield, 1.7, 1.1, 0.4)
-  anchors.heat = mk(heat, 0.8, 0.92, 0.5)
-  anchors.fpga = mk(fpga, 0.55, 0.152, 0.55)
-  anchors.power = mk(power, -1.85, 0.11, 1.0)
-
-  board.userData.part = 'board'
-  fpga.userData.part = 'fpga'
-  power.userData.part = 'power'
-  heat.userData.part = 'heat'
-  shield.userData.part = 'shield'
-  hoverBox = new THREE.Box3Helper(new THREE.Box3(), 0x00e5ff)
-  hoverBox.material.depthTest = false
-  hoverBox.material.transparent = true
-  hoverBox.renderOrder = 10
-  hoverBox.visible = false
-  scene.add(hoverBox)
-
-  root.traverse((o) => {
-    if (o.isMesh && !o.userData.noShadow) { o.castShadow = true; o.receiveShadow = true }
-  })
-  parts.heat.traverse((o) => { if (o.isMesh) o.receiveShadow = true })
 }
 
-function update(p) {
-  const { board, fpga, power, heat, shield, root } = parts
-  if (!root) return
-  const lift = ease(seg(p, 0.25, 0.6))
-  const core = ease(seg(p, 0.6, 0.9))
-  const t = clock.getElapsedTime()
+/* ------------------------------------------------------------------
+   Animation
+------------------------------------------------------------------- */
+const cTeal = new THREE.Color(0x3f8f99)
+const cBlack = new THREE.Color(0x050607)
+const KEYS = [
+  [0.0, [1.9, 3.1, 3.9], [0.1, 0, 0.3]],
+  [0.26, [1.6, 2.8, 3.5], [0.0, 0, 0.3]],
+  [0.44, [3.0, 6.3, 6.8], [0.2, 0, 0.2]],
+  [0.62, [2.4, 6.0, 7.0], [0.2, 0, 0.3]],
+  [0.78, [-4.6, 5.0, 7.4], [0.4, 0.2, 0.0]],
+  [1.0, [-4.0, 4.5, 6.6], [0.5, 0.2, 0.2]],
+]
+const vp = new THREE.Vector3(), vt = new THREE.Vector3(), va = new THREE.Vector3(), vb = new THREE.Vector3()
 
-  shield.position.y = lift * 3.0
-  heat.position.y = lift * 1.8
-  fpga.position.y = 0.08 + core * 0.95
-  power.position.y = 0.08 + core * 0.55
-  board.position.y = -core * 0.2
+function placeCamera(p, t) {
+  let i = 0
+  while (i < KEYS.length - 2 && p > KEYS[i + 1][0]) i++
+  const [p0, a0, b0] = KEYS[i]
+  const [p1, a1, b1] = KEYS[i + 1]
+  const k = ease(clamp((p - p0) / (p1 - p0)))
+  vp.set(...a0).lerp(va.set(...a1), k)
+  vt.set(...b0).lerp(vb.set(...b1), k)
+  const fit = clamp(1.3 / camera.aspect, 1, 2.6)
+  const dolly = 1 + (1 - enter.value) * 1.1
+  vp.sub(vt).multiplyScalar(fit * dolly).add(vt)
+  if (!reduceMotion) vp.x += Math.sin(t * 0.3) * 0.06
+  camera.position.copy(vp)
+  camera.lookAt(vt)
+}
 
-  root.rotation.y = -0.5 + p * 0.8 + (reduceMotion ? 0 : Math.sin(t * 0.4) * 0.03)
+function update(p, t) {
+  const ct = ease(seg(p, 0.22, 0.34))
+  cpuMat.color.lerpColors(cTeal, cBlack, ct)
+  cpuMat.roughness = 0.55 - ct * 0.25
+  cpuMat.emissiveIntensity = (1 - ct) * (0.55 + (reduceMotion ? 0 : Math.sin(t * 2) * 0.12))
 
-  const fit = clamp(1.25 / camera.aspect, 1, 2.2)
-  const dist = (0.78 + lift * 0.22) * fit
-  camera.position.set(7.5 * dist, 5.2 * dist + lift * 0.8, 10.5 * dist)
-  camera.lookAt(0, 0.5 + lift * 1.3, 0)
+  boardMat.emissiveIntensity = 0.8 + 0.5 * ease(seg(p, 0.3, 0.6)) + (reduceMotion ? 0 : Math.sin(t * 1.5) * 0.08)
+
+  for (const d of drops) {
+    const k = seg(p, d.a, d.b)
+    d.m.visible = k > 0
+    if (k <= 0) continue
+    d.m.position.y = d.rest + (1 - (1 - Math.pow(1 - k, 3))) * 2.4
+    d.mat.opacity = clamp(k * 4)
+    d.mat.color.lerpColors(d.bright, d.dark, seg(p, d.sa, d.sb))
+    d.mat.emissive.copy(d.mat.color.clone().lerp(new THREE.Color(0x6ff0ff), 0.4))
+    d.mat.emissiveIntensity = d.base + Math.max(0, Math.sin(Math.PI * clamp((k - 0.25) / 0.75))) * 2.6
+  }
+  placeCamera(p, t)
+}
+
+function updateHud() {
+  const W = canvasHost.value.clientWidth
+  const H = canvasHost.value.clientHeight
+  compact.value = W < 860
+  const p = progress.value
+  const idx = stageIdx.value
+  const a = anchors[stages[idx].anchor].clone().project(camera)
+  const ax = (a.x * 0.5 + 0.5) * W
+  const ay = (-a.y * 0.5 + 0.5) * H
+  const s0 = BOUNDS[idx], s1 = BOUNDS[idx + 1]
+  const l = (p - s0) / (s1 - s0)
+  const fin = idx === 0 ? 1 : seg(l, 0.1, 0.3)
+  const fout = idx === 2 ? 1 : 1 - seg(l, 0.82, 0.96)
+  const x = clamp(ax + 70, 16, W - 260 - 16)
+  const y = clamp(ay - 110, 70, H - 300)
+  card.value = { op: fin * fout * enter.value, x, y, ax, ay }
 }
 
 function onScroll() {
@@ -434,99 +369,27 @@ function onScroll() {
   const rect = el.getBoundingClientRect()
   const total = el.offsetHeight - window.innerHeight
   progress.value = clamp(-rect.top / total)
-  activeIndex.value = stages.findIndex((s) => progress.value >= s.from && progress.value < s.to)
-  if (activeIndex.value < 0) activeIndex.value = stages.length - 1
-  temp.value = +(34.2 + progress.value * 6).toFixed(1)
-}
-
-function pick(e) {
-  const rect = renderer.domElement.getBoundingClientRect()
-  ptr.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1)
-  raycaster.setFromCamera(ptr, camera)
-  const hits = raycaster.intersectObjects(parts.root.children, true)
-  for (const h of hits) {
-    let o = h.object
-    while (o && !o.userData.part) o = o.parent
-    if (o) return o.userData.part
-  }
-  return null
-}
-
-function onMove(e) {
-  const k = pick(e)
-  if (k !== hoverKey.value) hoverKey.value = k
-  renderer.domElement.style.cursor = k ? 'pointer' : ''
-}
-
-function onLeave() {
-  hoverKey.value = null
-  renderer.domElement.style.cursor = ''
-}
-
-function onClick(e) {
-  const k = pick(e)
-  pinnedKey.value = k && k !== pinnedKey.value ? k : null
-}
-
-function updateCallouts() {
-  const W = canvasHost.value.clientWidth
-  const H = canvasHost.value.clientHeight
-  showCallouts.value = W >= 640
-  if (!showCallouts.value) return
+  enter.value = ease(clamp((window.innerHeight - rect.top) / (window.innerHeight * 0.8)))
   const p = progress.value
-  const items = calloutDefs.map((d) => {
-    anchors[d.key].getWorldPosition(_v)
-    _v.project(camera)
-    const ax = (_v.x * 0.5 + 0.5) * W
-    const ay = (-_v.y * 0.5 + 0.5) * H
-    const right = d.side === 'right'
-    return {
-      d, ax, ay, right,
-      ex: right ? Math.min(ax + 30, W - 174) : Math.max(ax - 30, 174),
-      ey: clamp(ay - 30, 30, H - 40),
-      edge: right ? W - 4 : 4,
-      opacity: ease(seg(p, d.from, d.to)),
-    }
-  })
-  ;[true, false].forEach((side) => {
-    const g = items.filter((i) => i.right === side).sort((a, b) => a.ey - b.ey)
-    for (let i = 1; i < g.length; i++) if (g[i].ey - g[i - 1].ey < 56) g[i].ey = g[i - 1].ey + 56
-  })
-  if (items.every((i) => i.opacity === 0) && callouts.value.every((c) => c.opacity === 0)) return
-  callouts.value = items.map((i) => ({
-    key: i.d.key, name: i.d.name, spec: i.d.spec, opacity: i.opacity, right: i.right,
-    ax: i.ax, ay: i.ay, ey: i.ey, edge: i.edge,
-    points: `${i.ax},${i.ay} ${i.ex},${i.ey} ${i.edge},${i.ey}`,
-  }))
+  stageIdx.value = p < BOUNDS[1] ? 0 : p < BOUNDS[2] ? 1 : 2
 }
 
 function loop() {
   if (!running) return
-  update(progress.value)
-  const hk = shownKey.value
-  hoverBox.visible = !!hk
-  if (hk) hoverBox.box.setFromObject(parts[hk])
-  renderer.render(scene, camera)
-  updateCallouts()
+  update(progress.value, clock.getElapsedTime())
+  composer ? composer.render() : renderer.render(scene, camera)
+  updateHud()
   raf = requestAnimationFrame(loop)
 }
-
-function start() {
-  if (running) return
-  running = true
-  loop()
-}
-
-function stop() {
-  running = false
-  cancelAnimationFrame(raf)
-}
+function start() { if (!running) { running = true; loop() } }
+function stop() { running = false; cancelAnimationFrame(raf) }
 
 function resize() {
   if (!renderer) return
   const w = canvasHost.value.clientWidth
   const h = canvasHost.value.clientHeight
   renderer.setSize(w, h)
+  composer && composer.setSize(w, h)
   camera.aspect = w / h
   camera.updateProjectionMatrix()
 }
@@ -534,10 +397,6 @@ function resize() {
 onMounted(() => {
   build()
   onScroll()
-  const el = renderer.domElement
-  el.addEventListener('pointermove', onMove)
-  el.addEventListener('pointerleave', onLeave)
-  el.addEventListener('click', onClick)
   window.addEventListener('scroll', onScroll, { passive: true })
   resizeObs = new ResizeObserver(resize)
   resizeObs.observe(canvasHost.value)
@@ -550,6 +409,7 @@ onBeforeUnmount(() => {
   resizeObs && resizeObs.disconnect()
   io && io.disconnect()
   stop()
+  composer && composer.dispose()
   if (renderer) {
     renderer.dispose()
     renderer.domElement.remove()
@@ -558,113 +418,115 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <div class="hw-wrap">
+  <div class="hw__in" aria-hidden="true"></div>
   <section ref="wrap" class="hw">
-    <div class="hw__sticky">
-      <div class="hw__grid"></div>
+    <div class="hw__sticky" :style="{ '--accent': stages[stageIdx].accent }">
+      <div ref="canvasHost" class="hw__canvas" :style="{ opacity: enter }"></div>
 
-      <div class="hw__text">
-        <p class="hw__tag">{{ stages[activeIndex].tag }}</p>
-        <h2>{{ stages[activeIndex].title }}</h2>
-        <p class="hw__body">{{ stages[activeIndex].body }}</p>
+      <p class="hw__cap" :style="{ opacity: enter }">RisingCompute edge compute platform</p>
 
-        <dl class="hw__hud">
-          <div><dt>Status</dt><dd class="ok">Telemetry locked</dd></div>
-          <div><dt>Core temp</dt><dd>{{ temp }}°C</dd></div>
-          <div><dt>FPGA</dt><dd class="ok">Active</dd></div>
-          <div><dt>Assembly</dt><dd>{{ Math.round(progress * 100) }}% exploded</dd></div>
-        </dl>
-        <p class="hw__hint">Hover or tap a part on the board for details.</p>
+      <svg v-if="!compact" class="hw__lead" aria-hidden="true">
+        <g :opacity="card.op">
+          <circle :cx="card.ax" :cy="card.ay" r="9" class="halo" />
+          <circle :cx="card.ax" :cy="card.ay" r="3.5" class="dot" />
+          <polyline :points="leadPts" class="line" />
+        </g>
+      </svg>
+
+      <aside class="hw__card" :class="{ 'hw__card--compact': compact }" :style="cardStyle">
+        <Transition name="swap" mode="out-in">
+          <div :key="stageIdx">
+            <p class="hw__card-kicker">{{ stages[stageIdx].kicker }}</p>
+            <h3>{{ stages[stageIdx].head }}</h3>
+            <p class="hw__card-sub">{{ stages[stageIdx].sub }}</p>
+            <ul>
+              <li v-for="l in stages[stageIdx].lines" :key="l">{{ l }}</li>
+            </ul>
+          </div>
+        </Transition>
+      </aside>
+
+      <div class="hw__title" :style="{ opacity: enter }">
+        <Transition name="swap" mode="out-in">
+          <div :key="stageIdx">
+            <p class="hw__kicker">{{ stages[stageIdx].kicker }}</p>
+            <h2>{{ stages[stageIdx].title }}</h2>
+          </div>
+        </Transition>
       </div>
 
-      <div class="hw__stage">
-        <div ref="canvasHost" class="hw__canvas"></div>
-        <svg v-if="showCallouts" class="hw__callouts" aria-hidden="true">
-          <g v-for="c in callouts" :key="c.key" :opacity="c.opacity">
-            <circle :cx="c.ax" :cy="c.ay" r="9" class="halo" />
-            <circle :cx="c.ax" :cy="c.ay" r="3.5" class="dot" />
-            <polyline :points="c.points" class="line" />
-            <text :x="c.edge" :y="c.ey - 20" :text-anchor="c.right ? 'end' : 'start'" class="t1">{{ c.name }}</text>
-            <text :x="c.edge" :y="c.ey - 6" :text-anchor="c.right ? 'end' : 'start'" class="t2">{{ c.spec }}</text>
-          </g>
-        </svg>
-
-        <aside v-if="activePart" class="hw__card">
-          <button v-if="isPinnedShown" class="hw__card-x" aria-label="Close" @click="pinnedKey = null">×</button>
-          <p class="hw__card-kind">{{ activePart.kind }}</p>
-          <h3>{{ activePart.name }}</h3>
-          <p class="hw__card-desc">{{ activePart.desc }}</p>
-          <dl>
-            <div v-for="(val, key) in activePart.specs" :key="key"><dt>{{ key }}</dt><dd>{{ val }}</dd></div>
-          </dl>
-          <RouterLink v-if="isPinnedShown" to="/contact" class="hw__card-link">Discuss this block →</RouterLink>
-          <p v-else class="hw__card-hint">Click the part to pin this card</p>
-        </aside>
-      </div>
+      <ol class="hw__rail" aria-hidden="true">
+        <li v-for="(s, i) in stages" :key="s.title" :class="{ on: i === stageIdx }"></li>
+      </ol>
     </div>
   </section>
+  <div class="hw__out" aria-hidden="true"></div>
+  </div>
 </template>
 
 <style scoped>
-.hw { position: relative; height: 400vh; background: #030712; }
-.hw__sticky {
-  position: sticky; top: 0; height: 100vh; overflow: hidden;
-  display: grid; grid-template-columns: minmax(280px, 420px) 1fr;
-  align-items: center; gap: 2rem; padding: 0 clamp(1rem, 5vw, 4rem);
+.hw-wrap { position: relative; }
+/* fades the bottom of the Earth section into black, overlapping it */
+.hw__in {
+  position: relative; z-index: 2; height: 60vh; margin-top: -30vh; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(2, 4, 9, 0), rgba(2, 4, 9, 0.55) 45%, #020409 90%);
 }
-.hw__grid {
-  position: absolute; inset: 0; pointer-events: none;
-  background-image:
-    linear-gradient(rgba(0, 229, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 229, 255, 0.05) 1px, transparent 1px);
-  background-size: 48px 48px;
+/* softens the exit into the next section */
+.hw__out {
+  position: relative; z-index: 2; height: 12vh; margin-bottom: -12vh; pointer-events: none;
+  background: linear-gradient(to bottom, #020409, rgba(2, 4, 9, 0));
 }
-.hw__text { position: relative; z-index: 2; color: #e6edf7; }
-.hw__tag { color: #00e5ff; font-size: 0.85rem; letter-spacing: 0.04em; margin: 0 0 0.75rem; }
-.hw__text h2 { font-size: clamp(1.8rem, 3.4vw, 2.8rem); line-height: 1.1; margin: 0 0 1rem; }
-.hw__body { color: #94a3b8; line-height: 1.7; max-width: 380px; margin: 0 0 2rem; }
-.hw__hud { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem 1.5rem; margin: 0; max-width: 380px; }
-.hw__hud div { border-left: 2px solid rgba(0, 229, 255, 0.4); padding-left: 0.75rem; }
-.hw__hud dt { font-size: 0.72rem; color: #64748b; }
-.hw__hud dd { margin: 0.15rem 0 0; font-family: ui-monospace, Menlo, monospace; font-size: 0.9rem; }
-.hw__hud .ok { color: #34d399; }
-.hw__stage { position: relative; width: 100%; height: 100%; min-height: 360px; }
+.hw { position: relative; height: 500vh; background: #020409; }
+.hw__sticky { position: sticky; top: 0; height: 100vh; overflow: hidden; background: #020409; --accent: #4fe3d0; }
+.hw__sticky::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 38%; z-index: 2; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, rgba(2, 4, 9, 0.85));
+}
 .hw__canvas { position: absolute; inset: 0; z-index: 1; }
-.hw__canvas :deep(canvas) { display: block; touch-action: pan-y; }
-.hw__hint { margin: 1.5rem 0 0; font-size: 0.8rem; color: #64748b; }
-.hw__card {
-  position: absolute; top: 12px; left: 12px; z-index: 3; width: 270px;
-  padding: 14px 16px; color: #e6edf7;
-  background: rgba(8, 14, 28, 0.82); backdrop-filter: blur(10px);
-  border: 1px solid rgba(0, 229, 255, 0.35); border-radius: 6px;
-}
-.hw__card-kind { margin: 0 0 4px; font-size: 0.72rem; color: #00e5ff; }
-.hw__card h3 { margin: 0 0 6px; font-size: 1.05rem; }
-.hw__card-desc { margin: 0 0 10px; font-size: 0.82rem; line-height: 1.5; color: #94a3b8; }
-.hw__card dl { margin: 0 0 10px; display: grid; gap: 4px; }
-.hw__card dl div { display: flex; justify-content: space-between; gap: 12px; font-size: 0.78rem; border-top: 1px solid rgba(148, 163, 184, 0.15); padding-top: 4px; }
-.hw__card dt { color: #64748b; }
-.hw__card dd { margin: 0; font-family: ui-monospace, Menlo, monospace; text-align: right; }
-.hw__card-link { font-size: 0.82rem; color: #00e5ff; }
-.hw__card-hint { margin: 0; font-size: 0.72rem; color: #64748b; }
-.hw__card-x { position: absolute; top: 6px; right: 8px; background: none; border: 0; color: #94a3b8; font-size: 1.2rem; cursor: pointer; line-height: 1; }
-.hw__callouts { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; overflow: visible; }
-.hw__callouts .line { fill: none; stroke: #00e5ff; stroke-width: 1; stroke-opacity: 0.8; }
-.hw__callouts .dot { fill: #00e5ff; }
-.hw__callouts .halo { fill: none; stroke: #00e5ff; stroke-opacity: 0.35; }
-.hw__callouts .t1 { fill: #e6edf7; font: 600 12px ui-monospace, Menlo, monospace; }
-.hw__callouts .t2 { fill: #64748b; font: 11px ui-monospace, Menlo, monospace; }
+.hw__canvas :deep(canvas) { display: block; }
 
-@media (max-width: 860px) {
-  .hw__sticky { grid-template-columns: 1fr; grid-template-rows: auto 1fr; align-items: start; gap: 0.5rem; padding-top: 4.5rem; }
-  .hw__text h2 { font-size: 1.5rem; margin-bottom: 0.5rem; }
-  .hw__body { font-size: 0.9rem; line-height: 1.5; margin-bottom: 1rem; }
-  .hw__hud { grid-template-columns: repeat(4, auto); gap: 0.5rem 0.75rem; max-width: none; }
-  .hw__hud dd { font-size: 0.72rem; }
-  .hw__stage { min-height: 320px; }
-  .hw__hint { margin-top: 0.75rem; }
-  .hw__card { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; }
+.hw__cap {
+  position: absolute; z-index: 3; margin: 0; top: clamp(1rem, 2.5vw, 1.75rem); left: clamp(1rem, 3vw, 2.25rem);
+  font: 700 0.72rem/1 ui-monospace, Menlo, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: #e6edf7;
 }
+
+.hw__title { position: absolute; z-index: 3; left: clamp(1rem, 3vw, 2.25rem); bottom: clamp(1rem, 3vw, 2.25rem); pointer-events: none; }
+.hw__kicker { margin: 0 0 0.6rem; font: 0.7rem/1 ui-monospace, Menlo, monospace; letter-spacing: 0.16em; text-transform: uppercase; color: #7f8da0; }
+.hw__title h2 {
+  margin: 0; color: #fff; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; line-height: 0.95;
+  font-size: clamp(2.2rem, 6vw, 5rem);
+}
+
+.hw__lead { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; overflow: visible; }
+.hw__lead .line { fill: none; stroke: var(--accent); stroke-width: 1; stroke-opacity: 0.85; }
+.hw__lead .dot { fill: var(--accent); }
+.hw__lead .halo { fill: none; stroke: var(--accent); stroke-opacity: 0.35; }
+
+.hw__card {
+  position: absolute; z-index: 3; left: 0; top: 0; width: 260px; pointer-events: none;
+  padding: 14px 16px; color: #e6edf7;
+  background: rgba(5, 8, 14, 0.82); backdrop-filter: blur(8px);
+  border-left: 2px solid var(--accent);
+}
+.hw__card--compact { top: auto; bottom: 7.5rem; left: 12px; right: 12px; width: auto; }
+.hw__card-kicker { margin: 0 0 4px; font: 0.65rem/1 ui-monospace, Menlo, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.hw__card h3 { margin: 0 0 2px; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.02em; }
+.hw__card-sub { margin: 0 0 8px; font-size: 0.78rem; color: #94a3b8; }
+.hw__card ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+.hw__card li { font: 0.74rem/1.45 ui-monospace, Menlo, monospace; color: #b7c2d0; }
+.hw__card li::before { content: '– '; color: var(--accent); }
+
+.hw__rail { position: absolute; z-index: 3; right: clamp(0.75rem, 2vw, 1.5rem); top: 50%; transform: translateY(-50%); margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.hw__rail li { width: 2px; height: 24px; background: rgba(148, 163, 184, 0.35); transition: background 0.3s, height 0.3s; }
+.hw__rail li.on { background: var(--accent); height: 40px; }
+
+.swap-enter-active, .swap-leave-active { transition: opacity 0.25s ease, transform 0.25s ease; }
+.swap-enter-from { opacity: 0; transform: translateY(8px); }
+.swap-leave-to { opacity: 0; transform: translateY(-8px); }
+
 @media (prefers-reduced-motion: reduce) {
-  .hw { height: 250vh; }
+  .hw { height: 300vh; }
+  .swap-enter-active, .swap-leave-active { transition: none; }
 }
 </style>
